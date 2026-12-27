@@ -39,8 +39,10 @@ export function remember(x: any, depth = 0) {
 }
 /** Begins loading a person's page before it is opened. */
 export const prefetchPerson = (id: number) => { for (const path of [`/person/${id}`, `/tree/${id}?up=3&down=1`]) client.prefetchQuery({ queryKey: [path], queryFn: () => api(path) }) }
+/** What the main page was built with. A person's page is built without anyone, and its first drawing has to match. */
+const ready = (path: string) => (typeof location !== 'undefined' && location.pathname.startsWith('/person/') ? undefined : SAVED[path])
 export const useApi = <T,>(path: string | null, opt: { keep?: boolean } = {}) =>
-  useQuery<T>({ queryKey: [path], queryFn: ({ signal }) => api<T>(path!, { signal }), enabled: !!path, refetchInterval: q => ((q.state.data as any)?.partial ? 1500 : false), initialData: path ? SAVED[path] : undefined, initialDataUpdatedAt: 1, placeholderData: opt.keep ? (p => p) : undefined })
+  useQuery<T>({ queryKey: [path], queryFn: ({ signal }) => api<T>(path!, { signal }), enabled: !!path, refetchInterval: q => ((q.state.data as any)?.partial ? 1500 : false), initialData: path ? ready(path) : undefined, initialDataUpdatedAt: 1, placeholderData: opt.keep ? (p => p) : undefined })
 export const n = (x: number) => x.toLocaleString('en')
 export const millions = (x: number) => (x >= 1e6 ? `${(x / 1e6).toFixed(1).replace(/\.0$/, '')} million` : n(x))
 export const plural = (x: number, one: string, many = one + 's') => `${n(x)} ${x === 1 ? one : many}`
