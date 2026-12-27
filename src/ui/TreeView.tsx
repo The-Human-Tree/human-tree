@@ -1,7 +1,8 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router'
 import type { Tree, TreeNode } from '../../shared/types.ts'
-import { api, calm, life, n, useApi } from '../lib.ts'
+import { bloodName, type Sex } from '../../shared/kinship.ts'
+import { api, calm, life, n, plural, useApi } from '../lib.ts'
 import { Face } from './bits.tsx'
 import { Icon, IconButton } from './kit.tsx'
 
@@ -84,9 +85,12 @@ export function layout(root: number, s: Store, open: Set<string>, canAdd = true)
   const row = (key: string, l: number[], dir: -1 | 1, line: (q: number, x: number) => void) => { const show = pick(key, l), order = dir < 0 ? [...show].reverse() : show; let x = dir < 0 ? left : right; const x0 = x; for (const q of order) { put(q, x, 0, 'sib'); line(q, x); x += dir * W } if (show.length < l.length) { mores.push({ key, x: x - dir * 24, y: 0, count: l.length - show.length }); x += dir * 62 } const mid = (x0 + x - dir * W) / 2; if (dir < 0) left = x - 40; else right = x + 40; return mid }
   if (full.length) row('full', full, -1, (q, x) => limbs.push({ d: limb([[0, -FORK + 6], [x * 0.5, -FORK - 8], [x, -FORK - 6], [x, 0]], 6, 4), tone: 0, soft: mine.some(p => soft(p, q)) }))
   for (const [key, h] of half) { const father = mine.indexOf(h.via) === 0, px = spots.find(b => b.id === h.via && b.role === 'up')!.x, mid = row(key, h.list, father ? -1 : 1, (q, x) => limbs.push({ d: limb(rise([px, -P], [x, 0]), 6, 4), tone: 0, soft: soft(h.via, q) })); notes.push({ key: 'h' + key, x: mid, y: 118, text: node(h.other).private ? 'Half-siblings' : `Half-siblings, children of ${node(h.other).name}`, to: h.other, w: Math.max(1, pick(key, h.list).length) * W - 6 }) }
-  return { spots, limbs, tips, buds, notes, mores }
+  return { spots, limbs, tips, buds, notes, mores, half: new Set([...half.values()].flatMap(h => h.list)) }
 }
 type L = ReturnType<typeof layout>
+/** How someone in the tree is related to the person at its center, for people who can't see where they stand. */
+const relation = (s: Spot, l: L, sex: Sex) => (s.role === 'up' ? bloodName(Math.round(-s.y / P), 0, sex) : s.role === 'down' ? bloodName(0, 1, sex) : s.role === 'sib' ? bloodName(1, 1, sex, l.half.has(s.id)) : s.role === 'mate' ? { M: 'husband or partner', F: 'wife or partner', U: 'spouse or partner' }[sex] : '')
+const ARROWS: Record<string, Pt> = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }
 const TONE = ['#1c6b3f', '#2c8346', '#45994b', '#66ae4f', '#86c056']
 const tone = (t: number) => (t === -1 ? '#9db8a2' : t === -2 ? '#17573a' : TONE[Math.min(t, 4)])
 
@@ -142,11 +146,23 @@ export function TreeView({ root, onAdd, embedded }: { root: number; onAdd?: (id:
   const zoomed = (f: number, X: number, Y: number) => { const o = cam.current, k = Math.min(1.8, Math.max(0.1, o.k * f)); return { k, x: X - ((X - o.x) * k) / o.k, y: Y - ((Y - o.y) * k) / o.k } }
   const mid = (f: number) => { const r = view.current!.getBoundingClientRect(); glide(zoomed(f, r.width / 2, r.height / 2)) }
   useEffect(() => { if (embedded) return; const v = view.current!; const w = (e: WheelEvent) => { e.preventDefault(); const r = v.getBoundingClientRect(); if (e.ctrlKey || e.metaKey) cam.current = zoomed(Math.exp(-e.deltaY * 0.01), e.clientX - r.left, e.clientY - r.top); else { cam.current.x -= e.deltaX; cam.current.y -= e.deltaY } paint() }; v.addEventListener('wheel', w, { passive: false }); return () => v.removeEventListener('wheel', w) }, [embedded])
+  /** Moves from one person or button to the nearest one in the direction of an arrow key. */
+  const hop = (d: Pt) => {
+    const mid = (e: Element): Pt => { const r = (e.querySelector('.face') ?? e).getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2] }, here = document.activeElement!, [x, y] = mid(here); let best: HTMLElement | null = null, least = Infinity
+    for (const e of world.current!.querySelectorAll<HTMLElement>('button:not(:disabled)')) { if (e === here) continue; const [a, b] = mid(e), along = (a - x) * d[0] + (b - y) * d[1], across = Math.abs((a - x) * d[1]) + Math.abs((b - y) * d[0]), far = along + across * 2; if (along > 12 && along > across * 0.35 && far < least) { least = far; best = e } }
+    best?.focus({ preventScroll: true })
+  }
+  /** Brings whatever the keyboard has reached into sight. */
+  const follow = (e: React.FocusEvent) => {
+    const v = view.current!, t = e.target as HTMLElement; v.scrollTo(0, 0); if (t === v || !world.current!.contains(t) || !t.matches(':focus-visible')) return
+    const r = v.getBoundingClientRect(), f = (t.querySelector('.face') ?? t).getBoundingClientRect(), m = Math.min(90, r.width / 5), dx = Math.max(0, r.left + m - f.left) - Math.max(0, f.right + m - r.right), dy = Math.max(0, r.top + 40 - f.top) - Math.max(0, f.bottom + 110 - r.bottom)
+    if (dx || dy) glide({ ...cam.current, x: cam.current.x + dx, y: cam.current.y + dy })
+  }
   const ptr = useRef(new Map<number, Pt>()), dragged = useRef(0)
   const drop = (e: React.PointerEvent) => ptr.current.delete(e.pointerId)
   return (
-    <div className={`tree-view ${embedded ? 'embedded' : ''}`} ref={view} tabIndex={0} role="group" aria-label="Family tree. Arrow keys move the view. Plus and minus zoom."
-      onKeyDown={e => { if (e.target !== view.current) return; const d = ({ ArrowLeft: [70, 0], ArrowRight: [-70, 0], ArrowUp: [0, 70], ArrowDown: [0, -70] } as Record<string, Pt>)[e.key]; if (d) { cam.current.x += d[0]; cam.current.y += d[1]; paint(); e.preventDefault() } if (e.key === '+' || e.key === '=') mid(1.25); if (e.key === '-') mid(0.8); if (e.key === '0' && L) glide(frame(L, true)) }}
+    <div className={`tree-view ${embedded ? 'embedded' : ''}`} ref={view} tabIndex={0} role="group" onFocus={follow} aria-label={`Family tree${store?.nodes.has(now) ? ` of ${store.nodes.get(now)!.name}` : ''}. Arrow keys move the view, or from person to person once one is selected. Plus and minus zoom.`}
+      onKeyDown={e => { if (e.metaKey || e.ctrlKey || e.altKey) return; if (e.target !== view.current) { if (!world.current!.contains(e.target as Node)) return; if (ARROWS[e.key]) { e.preventDefault(); return hop(ARROWS[e.key]) } } const d = ({ ArrowLeft: [70, 0], ArrowRight: [-70, 0], ArrowUp: [0, 70], ArrowDown: [0, -70] } as Record<string, Pt>)[e.key]; if (d) { cam.current.x += d[0]; cam.current.y += d[1]; paint(); e.preventDefault() } if (e.key === '+' || e.key === '=') mid(1.25); if (e.key === '-') mid(0.8); if (e.key === '0' && L) glide(frame(L, true)) }}
       onPointerDown={e => { if ((e.target as HTMLElement).closest('.tree-tools')) return; if (embedded && e.pointerType === 'touch') return; ptr.current.set(e.pointerId, [e.clientX, e.clientY]); dragged.current = 0 }}
       onPointerMove={e => {
         const o = ptr.current.get(e.pointerId); if (!o) return; if (!e.buttons) { drop(e); return } const dx = e.clientX - o[0], dy = e.clientY - o[1]; dragged.current += Math.abs(dx) + Math.abs(dy); if (dragged.current < 6) return
@@ -154,14 +170,15 @@ export function TreeView({ root, onAdd, embedded }: { root: number; onAdd?: (id:
         if (ptr.current.size === 2) { const q = [...ptr.current].find(([k]) => k !== e.pointerId)![1], r = view.current!.getBoundingClientRect(); cam.current = zoomed(Math.hypot(e.clientX - q[0], e.clientY - q[1]) / Math.max(1, Math.hypot(o[0] - q[0], o[1] - q[1])), (e.clientX + q[0]) / 2 - r.left, (e.clientY + q[1]) / 2 - r.top) } else { cam.current.x += dx; cam.current.y += dy }
         paint(); ptr.current.set(e.pointerId, [e.clientX, e.clientY]) }}
       onPointerUp={drop} onPointerCancel={drop} onClickCapture={e => { if (dragged.current >= 6) { e.stopPropagation(); e.preventDefault(); dragged.current = 0 } }}>
+      {!embedded && <a className="skip in-tree" href="#details">Skip the family tree</a>}
       <div className="tree-world" ref={world}>{L && <>
         <svg className="wood" ref={wood} width="1" height="1" aria-hidden="true">{[...L.limbs].reverse().map((l, i) => <path key={i} d={l.d} fill={tone(l.tone)} className={l.soft ? 'soft' : ''} style={l.soft ? { stroke: tone(l.tone) } : undefined} />)}</svg>
+        {L.spots.map(s => { const p = store!.nodes.get(s.id)!; return <button key={s.key} ref={e => { e ? els.current.set(s.key, e) : els.current.delete(s.key) }} data-person={s.id} className={`leaf ${s.role} ${p.private ? 'priv' : ''}`} aria-label={[p.name, relation(s, L, p.sex), life(p).replace('Details hidden', 'possibly living'), s.role === 'down' && p.more.down > 0 && plural(p.more.down, 'child', 'children')].filter(Boolean).join(', ')} aria-current={s.role === 'root' ? 'true' : undefined} onClick={() => s.id !== now || embedded ? nav(`/person/${s.id}`) : glide(frame(L))}>
+          <Face p={p} size={s.role === 'root' ? 92 : 58} /><span className="tag-label"><b>{p.name}</b><small>{life(p).replace('Lived around', 'c.').replace('Details hidden', 'Possibly living')}</small>{s.role === 'down' && p.more.down > 0 && <small>{p.more.down} {p.more.down === 1 ? 'child' : 'children'}</small>}</span></button> })}
         {L.tips.map(t => <button key={'t' + t.id} className={`tip ${busy === t.id ? 'busy-tip' : ''}`} style={{ left: t.x, top: t.y }} disabled={!!busy} onClick={() => grow(t.id)} aria-label={`Show the parents of ${store!.nodes.get(t.id)!.name}`} title={data?.partial ? 'Show earlier ancestors' : `Show earlier ancestors (${t.reach >= 2000 ? 'more than 2,000' : n(t.reach)} recorded)`}><Foliage reach={t.reach} />{!data?.partial && <b>{t.reach >= 2000 ? '2,000+' : n(t.reach)}</b>}</button>)}
         {onAdd && L.buds.map(b => <button key={'b' + b.id} className={`bud ${b.big ? 'big' : ''}`} style={{ left: b.x, top: b.y }} onClick={() => onAdd(b.id, store!.nodes.get(b.id)!.name)} aria-label={`Add a parent of ${store!.nodes.get(b.id)!.name}`} title={`Add a parent of ${store!.nodes.get(b.id)!.name}`}>{b.big ? 'Add a parent' : <Icon name="plus" size={16} />}</button>)}
         {L.notes.map(t => <span key={t.key} className="tree-note" style={{ left: t.x, top: t.y, maxWidth: t.w }}>{t.to ? <button onClick={() => nav(`/person/${t.to}`)}>{t.text}</button> : t.text}</span>)}
         {L.mores.map(m => <button key={m.key} className="more" style={{ left: m.x, top: m.y }} onClick={() => setOpen(o => ({ root: now, set: new Set([...(o.root === now ? o.set : []), m.key]) }))} aria-label={`Show ${m.count} more siblings`}>+{m.count}</button>)}
-        {L.spots.map(s => { const p = store!.nodes.get(s.id)!; return <button key={s.key} ref={e => { e ? els.current.set(s.key, e) : els.current.delete(s.key) }} data-person={s.id} className={`leaf ${s.role} ${p.private ? 'priv' : ''}`} aria-current={s.role === 'root' ? 'true' : undefined} onClick={() => s.id !== now || embedded ? nav(`/person/${s.id}`) : glide(frame(L))}>
-          <Face p={p} size={s.role === 'root' ? 92 : 58} /><span className="tag-label"><b>{p.name}</b><small>{life(p).replace('Lived around', 'c.').replace('Details hidden', 'Possibly living')}</small>{s.role === 'down' && p.more.down > 0 && <small>{p.more.down} {p.more.down === 1 ? 'child' : 'children'}</small>}</span></button> })}
       </>}</div>
       {!L && !error && <Sapling />}{(error || err) && <p className="error tree-wait" role="alert">{err || (error as Error).message}</p>}
       <div className="tree-tools"><IconButton look="raised" tip="above" icon="plus" label="Zoom in" onClick={() => mid(1.25)} /><IconButton look="raised" tip="above" icon="minus" label="Zoom out" onClick={() => mid(0.8)} /><IconButton look="raised" tip="above" icon="fit" size={18} label="Fit to screen" onClick={() => L && glide(frame(L, true))} /></div>

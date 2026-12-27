@@ -96,7 +96,7 @@ export function Rings({ thread, place = [0.5, 0.5, 0.46], className = '', spin =
       x.restore()
     }
     const paint = (t: number) => { const { cx, cy, R } = lens(); draw?.({ x: cx - live.x * R * l.k, y: cy - live.y * R * l.k, R: R * l.k, rot: l.rot, w: l.w, h: l.h, zoom: l.k, dim: l.hover >= 0 || l.pin >= 0 || l.found ? 0.42 : l.thread && l.thread.length > 1 && !explore ? 0.62 : 0.85, upto: l.upto, wave: l.wave }); overlay(t) }
-    const size = () => { const r = wrap.current!.getBoundingClientRect(); l.w = r.width; l.h = r.height; for (const c of [cv, ov]) if (c) { c.width = Math.round(l.w * devicePixelRatio); c.height = Math.round(l.h * devicePixelRatio) } if (cv) { const { cx, cy, R } = lens(); cv.style.clipPath = `circle(${R * 1.04}px at ${cx}px ${cy}px)` } }
+    const size = () => { if (!wrap.current) return; const r = wrap.current.getBoundingClientRect(); l.w = r.width; l.h = r.height; for (const c of [cv, ov]) if (c) { c.width = Math.round(l.w * devicePixelRatio); c.height = Math.round(l.h * devicePixelRatio) } if (cv) { const { cx, cy, R } = lens(); cv.style.clipPath = `circle(${R * 1.04}px at ${cx}px ${cy}px)` } }
     const ro = new ResizeObserver(() => { size(); paint(performance.now()) }); ro.observe(wrap.current!)
     const io = new IntersectionObserver(e => { seen = e[0].isIntersecting }); io.observe(wrap.current!)
     const loop = (t: number) => {

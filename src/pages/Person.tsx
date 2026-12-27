@@ -30,7 +30,7 @@ export default function PersonPage() {
       <div className="person-tree"><TreeView root={root} onAdd={add} />
         {p && !p.partial && !p.private && p.component === 1 && p.angle != null && p.est != null && <Link to={`/?at=${p.id}`} className="here" title="View position in the full diagram"><Rings spin={false} place={[0.5, 0.5, 0.47]} thread={[{ id: p.id, angle: p.angle, est: p.est, name: '' }]} /><span>{n(p.familySize)} connected people</span></Link>}
         <button className="shut-btn" onClick={() => setShut(!shut)} aria-expanded={!shut} aria-label={shut ? 'Show details' : 'Hide details'} title={shut ? 'Show details' : 'Hide details'}><Icon name={shut ? 'left' : 'right'} /></button></div>
-      <article className="sheet" ref={scroller} aria-label={p?.name}>{!p ? <SheetWait p={quick} /> : <Sheet p={p} tab={tab} setTab={setTab} onEdit={() => ask(() => setEdit(true))} onAdd={k => add(p.id, p.name, k)} onConnect={b => nav(`/connect?a=${p.id}&b=${b.id}`)} />}</article>
+      <article className="sheet" id="details" tabIndex={-1} ref={scroller} aria-label={p?.name}>{!p ? <SheetWait p={quick} /> : <Sheet p={p} tab={tab} setTab={setTab} onEdit={() => ask(() => setEdit(true))} onAdd={k => add(p.id, p.name, k)} onConnect={b => nav(`/connect?a=${p.id}&b=${b.id}`)} />}</article>
     </div>
   )
 }
