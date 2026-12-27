@@ -8,19 +8,18 @@ There are no ads, nothing is for sale, and the code is open. Read [what we promi
 
 ## Take part
 
-You don't need to write code.
+People bring family records, knowledge and ideas. Most of the software is built and maintained by AI, so you don't need to write code.
 
 | If you have | You can |
 | --- | --- |
 | Two minutes | [Decide whether two records are the same person](https://thehumantree.org/help) |
 | A family story | [Add your family](https://thehumantree.org/add), from a document or by hand |
 | A local archive or a set of records | [Suggest a source](docs/sources.md) |
-| Another language | [Help make the site work in it](docs/first-tasks.md#languages) |
-| Some coding experience | [Pick a first task](docs/first-tasks.md) |
+| A problem or an idea | [Open an issue](https://github.com/The-Human-Tree/human-tree/issues/new/choose) |
 
 About four in five of the people recorded come from Dutch records. Sources from Africa, Asia, Latin America and Indigenous communities are what the tree needs most.
 
-[CONTRIBUTING.md](CONTRIBUTING.md) explains how to propose a change.
+[CONTRIBUTING.md](CONTRIBUTING.md) says what helps most.
 
 ## Run it
 
