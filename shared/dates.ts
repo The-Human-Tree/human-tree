@@ -1,17 +1,20 @@
 /** Reads a date the way people write them. Stored form: 1884, 1884-03, 1884-03-09, "about 1884", years BC negative. */
 export type DateRead = { value: string | null; choices?: undefined; error?: undefined } | { choices: [string, string]; value?: undefined; error?: undefined } | { error: string; value?: undefined; choices?: undefined }
 const MONTHS = ['january', 'february', 'march', 'april', 'may', 'june', 'july', 'august', 'september', 'october', 'november', 'december']
-const month = (s: string) => (s.length < 3 ? 0 : MONTHS.findIndex(m => m.startsWith(s === 'sept' ? 'sep' : s)) + 1)
+/** Month names in other languages, without accents: Dutch, German, French, Spanish, Italian, Portuguese, Danish, Norwegian, Swedish and Polish. Polish "listopada" is left out, because the same word is October in Croatian. */
+const ALSO = ['januari januar janner janvier enero gennaio janeiro stycznia styczen', 'februari februar fevrier febrero febbraio fevereiro lutego luty', 'maart mrt marz maerz mars marzo marco marts marca marzec', 'avril abril aprile kwietnia kwiecien', 'mei mai mayo maggio maio maj maja', 'juni juin junio giugno junho czerwca czerwiec', 'juli juillet julio luglio julho lipca lipiec', 'augustus aout agosto augusti sierpnia sierpien', 'septembre septiembre settembre setembro wrzesnia wrzesien', 'oktober octobre octubre ottobre outubro pazdziernika pazdziernik', 'novembre noviembre novembro', 'dezember decembre diciembre dicembre dezembro grudnia grudzien'].map((x, i) => [MONTHS[i], ...x.split(' ')])
+/** The month a word or its beginning stands for, or 0 when it is none or could be two ("jui"). */
+const month = (s: string) => { if (s.length < 3) return 0; const at = ALSO.flatMap((names, i) => (names.some(m => m.startsWith(s)) ? [i + 1] : [])); return at.length === 1 ? at[0] : 0 }
 const pad = (n: number, w = 2) => String(Math.abs(n)).padStart(w, '0')
 const bad = (error: string): DateRead => ({ error })
 const UNKNOWN = 'Date not recognized. Examples: 1884, March 1884, 9 March 1884.'
 export const yearOf = (d?: string | null) => { const m = d?.match(/^(?:about )?(-?\d{1,4})/); return m ? +m[1] : null }
 export function readDate(text: unknown, now = new Date()): DateRead {
-  let s = String(text ?? '').trim().toLowerCase().replace(/,/g, ' ').replace(/(\d)(st|nd|rd|th)\b/g, '$1').replace(/\s+/g, ' ').trim()
+  let s = String(text ?? '').trim().toLowerCase().replace(/ł/g, 'l').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/,/g, ' ').replace(/(\d)(st|nd|rd|th|er|e|º|°)(?![\p{L}\d])/gu, '$1').replace(/\b(de|del|den|der|le|el|il|dnia)\s+(?=[\p{L}\d])/gu, '').replace(/\s+/g, ' ').trim()
   if (!s) return { value: null }
   let about = false, bc = false, ad = false
-  s = s.replace(/^(about|abt\.?|around|circa|approx\.?|ca?\.?|~)\s*(?=\S)/, () => { about = true; return '' })
-  s = s.replace(/\s*(bce?|b\.c\.(e\.)?)$/, () => { bc = true; return '' }).replace(/^(ad|a\.d\.)\s*|\s*(ad|a\.d\.|ce)$/, () => { ad = true; return '' })
+  s = s.replace(/^(about|abt\.?|around|circa|approx\.?|omstreeks|rond|um|etwa|vers|hacia|cerca|verso|por volta|omkring|okolo|ca?\.?|~)\s*(?=\S)/, () => { about = true; return '' })
+  s = s.replace(/\s*(bce?|b\.c\.(e\.)?|v\.? ?chr\.?|av\.? ?j\.?-? ?c\.?|a\. ?c\.)$/, () => { bc = true; return '' }).replace(/^(ad|a\.d\.)\s*|\s*(ad|a\.d\.|ce)$/, () => { ad = true; return '' })
   s = s.replace(/^(\d{3}0)s$/, (_, y) => { about = true; return y })
   let y: number, m = 0, d = 0, x: RegExpMatchArray | null
   const make = (y: number, m: number, d: number): DateRead => {
