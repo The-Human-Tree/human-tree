@@ -66,7 +66,9 @@ scripts/01-fetch-wikidata.sh   # an hour or two: the service limits query time p
 scripts/03-load.sh             # a few minutes
 ```
 
-**The Dutch part can't be rebuilt from this repository yet.** `scripts/03-load.sh` reads four extracted files from `data/raw/nl` (people, parent_child, couples, bridges). [How they were made](../scripts/dutch/README.md) is written down, but two of the steps have no script. Until this is fixed, use the sample data (`npm run sample`), which `scripts/sample-make.ts` picked from the full tree.
+The Dutch records are downloaded and extracted with [three more commands](../scripts/dutch/README.md), before `03-load.sh`. Afterwards, `npx tsx scripts/coverage.ts` updates the table of periods on the About page.
+
+If you don't need everyone, use the sample data (`npm run sample`), which `scripts/sample-make.ts` picked from the full tree.
 
 The load refuses to run once people have contributed, because it replaces everything.
 
