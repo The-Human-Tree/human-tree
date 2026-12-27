@@ -12,7 +12,7 @@ const exact = `~ '^\\d{4}-\\d\\d-\\d\\d$'`, get = async (ids: number[]) => new M
 const blind = (p: Full): Full => ({ ...p, death_date: null, death_year: null, death_place: null }), only = (p: Full): Full => ({ ...blind(p), birth_date: p.birth_year == null ? null : String(p.birth_year) })
 
 // Two sources that were made independently: Wikidata, and the Dutch civil registers. Deaths are taken away, the question is answered from the rest, and the deaths then tell whether it was right.
-const pairs = await q(`select a.id a, b.id b from person a join person b on b.birth_date=a.birth_date and lower(b.name)=lower(a.name) where a.source='wikidata' and b.source='openarchives' and a.birth_year between 1780 and 1925 and a.birth_date ${exact} and a.birth_date not like '%-01-01' order by a.id`)
+const pairs = await q(`select a.id a, b.id b from person a join person b on b.birth_date=a.birth_date and norm(b.name)=norm(a.name) where a.source='wikidata' and b.source='openarchives' and a.birth_year between 1780 and 1925 and a.birth_date ${exact} and a.birth_date not like '%-01-01' order by a.id`)
 const all = await get(pairs.flatMap(p => [p.a, p.b])), year = (p: Full) => p.death_year!, truth: { a: Full; b: Full; same: boolean }[] = []
 let acted = 0, known = 0, wrong = 0; const rel = { n: 0, wrong: 0 }
 for (const x of pairs) {
@@ -24,7 +24,7 @@ console.log(`Rules, on ${pairs.length} pairs with one name and one birth date: $
 say('Joining two records', wrong, known, '. The answer is known where both records have a death.'); say('Relatives joined with them', rel.wrong, rel.n)
 // Chance: the same search with every birth moved by a few days finds only strangers.
 let chance = 0; const SHIFT = [-6, -5, -4, -3, -2, -1, 1, 2, 3, 4, 5, 6]
-for (const r of await Promise.all(SHIFT.map(d => q(`select count(*)::int n from person a join person b on b.birth_date=to_char(to_date(a.birth_date,'YYYY-MM-DD')+$1::int,'YYYY-MM-DD') and lower(b.name)=lower(a.name) where a.source='wikidata' and b.source='openarchives' and a.birth_year between 1780 and 1925 and a.birth_date ${exact} and a.birth_date not like '%-01-01'`, [d])))) chance += r[0].n
+for (const r of await Promise.all(SHIFT.map(d => q(`select count(*)::int n from person a join person b on b.birth_date=to_char(to_date(a.birth_date,'YYYY-MM-DD')+$1::int,'YYYY-MM-DD') and norm(b.name)=norm(a.name) where a.source='wikidata' and b.source='openarchives' and a.birth_year between 1780 and 1925 and a.birth_date ${exact} and a.birth_date not like '%-01-01'`, [d])))) chance += r[0].n
 console.log(`Pairs expected by chance: ${(chance / SHIFT.length).toFixed(2)} of ${pairs.length}`)
 
 // Healthy parents must not be taken for namesakes: a parent whose dates fit the children is left alone.

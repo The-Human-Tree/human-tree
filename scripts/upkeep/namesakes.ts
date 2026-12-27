@@ -4,7 +4,7 @@ import { pool, q } from '../../server/db.ts'
 import { actor, LIVES } from '../../server/upkeep.ts'
 import { impossible, namesake } from '../../server/judge.ts'
 const WRITE = process.argv.includes('--write'), SIZE = 500, me = await actor('Automatic checks')
-const people = await q(`select p.id,p.name,p.sex,p.birth_year,p.birth_date,p.death_year,p.death_date,p.birth_place,p.death_place from person p where p.source='openarchives' and p.merged_into is null and not p.hidden and p.death_year-p.birth_year<14
+const people = await q(`select p.id,p.name,p.sex,p.birth_year,p.birth_date,p.death_year,p.death_date,p.birth_place,p.death_place from person p where p.id=any(array(select distinct a from link where status='disputed' and type='P')) and p.source='openarchives' and p.merged_into is null and not p.hidden and p.death_year-p.birth_year<14
   and not exists (select 1 from revision v where v.person_id=p.id and v.action in ('repair','edit')) order by p.id`)
 const links = await q(`select l.id,l.type,l.a,l.b,l.status,c.birth_year,c.birth_date from link l join person c on c.id=l.b where l.type='P' and l.a=any($1) and c.birth_year is not null`, [people.map(p => p.id)])
 const kids = new Map<number, any[]>(); for (const l of links) { if (!kids.has(l.a)) kids.set(l.a, []); kids.get(l.a)!.push(l) }
