@@ -1,0 +1,11 @@
+# The database for working on Human Tree. It only listens on this computer.
+services:
+  db:
+    image: postgres:17
+    ports: ["127.0.0.1:5544:5432"]
+    environment: { POSTGRES_USER: humantree, POSTGRES_DB: humantree, POSTGRES_HOST_AUTH_METHOD: trust }
+    volumes: ["db:/var/lib/postgresql/data"]
+    shm_size: 256mb
+    healthcheck: { test: ["CMD", "pg_isready", "-U", "humantree", "-h", "127.0.0.1"], interval: 1s, timeout: 3s, retries: 60 }
+volumes:
+  db:

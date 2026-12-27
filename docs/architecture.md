@@ -1,0 +1,77 @@
+# How Human Tree works
+
+For people changing the code. To set it up, see the [README](../README.md).
+
+## Where things are
+
+| Where | What |
+| --- | --- |
+| `db/` | Schema, loading steps and indexes |
+| `scripts/compute.ts` | Works out connected families, estimated birth years, who may be living, and positions on the rings |
+| `server/graph.ts` | The in-memory graph: shortest route, shared ancestors, nearest well-known people |
+| `server/index.ts` | The API |
+| `server/safety.ts` | Limits, and who may go past them |
+| `src/pages/Contact.tsx`, `src/pages/Admin.tsx` | Requests from visitors, and the page where administrators handle them |
+| `server/read.ts` | Sends documents to be read and turns the answer into a draft tree. Nothing is written to disk |
+| `shared/tree.ts` | A tree before it is published: who is hidden, relatives, GEDCOM download |
+| `shared/layout.ts`, `src/ui/FamilyChart.tsx` | Draws any family by generation |
+| `src/pages/Add.tsx` | Adding a family: documents or entry by hand, then checking, then private or public |
+| `shared/kinship.ts` | Turns a route into words such as "10th cousin twice removed" |
+| `src/ui/Rings.tsx` | The whole tree seen from above, one leaf per person |
+| `src/ui/TreeView.tsx` | The living tree around one person: layout, movement, growing branches |
+| `src/ui/Climb.tsx` | The route between two people, drawn up to parents and down to children |
+| `src/app.css` | The look |
+
+## Rules the code keeps
+
+A change that breaks one of these won't be merged. To change a rule itself, [open a proposal](../GOVERNANCE.md#how-decisions-are-made).
+
+- **Living people are hidden.** Anyone without a death date who could have been born in the last 110 years is masked on the server, unless they are an adult with an English Wikipedia article. Whoever added them can still see them.
+- **Private trees are stored apart.** They live only in the `tree` table and never enter the people, search or graph until their owner publishes them. Publishing is an ordinary change, so it can be undone, which makes the tree private again.
+- **The preview is the rule.** `mayBeLiving` in `shared/tree.ts` decides who is hidden, both on the server and in "What others will see". Contributors can also hide someone who has died (`person.withheld`).
+- **Private trees see numbers only.** `/api/gain` returns how many people may match and how large that family is, never names.
+- **Documents are never kept.** They pass through memory to the reading service. Photographs are redrawn in the browser first, which drops location data. Doubtful readings are marked and shown beside the document.
+- **Impossible links are left out.** If a parent would have been 10, or 95, or dead, the link waits on the Review page and isn't used for any route.
+- **Only certain duplicates are joined automatically.** Two records merge without a person looking only when full name, birth date and death date all agree to the day. Everything else waits on the Review page.
+- **Every change can be undone** from Recent changes. Added relatives can be removed by whoever added them, until someone else links to them, and by administrators at any time.
+- **One person can only change so much.** `server/safety.ts` counts changes in the database, by contributor and by address: 1,000 people and 200 other changes a day, or 20,000 people once an administrator has raised the limit. Addresses are stored scrambled, for 30 days.
+- **Every public change goes through `allow()`** in `server/safety.ts`, which also turns away blocked contributors and holds while changes are paused.
+- **Removal is always possible.** Requests from the Contact page reach administrators only. An entry can be hidden, which is reversible, or have its details erased from the tree and its history for good.
+- **Administrators are made on the server**, with `node --import tsx scripts/admin.ts <number>`. The number is shown at `/admin`. No page can do it.
+
+## The look
+
+White pages and link blue from the encyclopedia, greens from the tree.
+
+- **Blue only ever means a link**: text you can follow, or the line between two people. 
+- **Branch thickness is data.** It grows with the number of ancestors on record beyond that point, and the leaves at the tip show how many are waiting.
+- **Every person opens as a tree**, at `/person/:id`, with their page beside it. Old `/tree/:id` addresses go there too.
+- Half-siblings hang from the one parent they share, and children are grouped by marriage.
+- **The logo** is a person standing as the trunk of a round tree. It is drawn in `public/favicon.svg` and `Logo` in `src/ui/bits.tsx`; keep the two the same.
+- **Forms report problems at the field**, never only on submit. Dates are read by `shared/dates.ts` in any common form; when day and month could be swapped, the form asks. All person forms share `src/ui/form.tsx`.
+- **Wording follows Wikipedia**: neutral, factual, third person, no slogans. Buttons are one or two words, or a familiar icon with a label for screen readers.
+- On the round diagram, a path between distant branches bends in toward the middle, never around the rim.
+- Type: Young Serif for names and headings, Atkinson Hyperlegible Next for everything else.
+- Colors are the variables at the top of `src/app.css`: trunk `#17573a`, leaf `#5dab3c`, link `#2b35f5`, ground `#e9f5e0`.
+
+## Loading the full data
+
+Start the database, then run:
+
+```bash
+scripts/01-fetch-wikidata.sh   # an hour or two: the service limits query time per hour
+scripts/03-load.sh             # a few minutes
+```
+
+**The Dutch part can't be rebuilt from this repository yet.** `scripts/03-load.sh` reads four extracted files from `data/raw/nl` (people, parent_child, couples, bridges). [How they were made](../scripts/dutch/README.md) is written down, but two of the steps have no script. Until this is fixed, use the sample data (`npm run sample`), which `scripts/sample-make.ts` picked from the full tree.
+
+The load refuses to run once people have contributed, because it replaces everything.
+
+## Tests
+
+```bash
+npm test                          # kinship, dates, reading (against a stand-in), layout, who is hidden
+node --import tsx tests/flow.ts   # every contribution flow, against the running API; undoes itself
+```
+
+`tests/safety.ts` covers limits, administration and requests. It leaves entries behind, so it only runs on a database whose name ends in `_test`. The top of the file says how to start it, and `.github/workflows/checks.yml` runs both on the sample.

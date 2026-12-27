@@ -1,0 +1,31 @@
+name: Suggest a source of records
+description: An archive, register or dataset the tree could learn from
+labels: [source]
+body:
+  - type: input
+    id: what
+    attributes:
+      label: What are the records?
+      placeholder: Baptisms and marriages from three parishes in Oaxaca, 1690 to 1850
+    validations: { required: true }
+  - type: input
+    id: where
+    attributes:
+      label: Where are they kept?
+      description: A link if there is one
+    validations: { required: true }
+  - type: textarea
+    id: terms
+    attributes:
+      label: What are the terms?
+      description: Copy the license wording exactly, or say who could give permission. "I don't know" is fine.
+    validations: { required: true }
+  - type: textarea
+    id: size
+    attributes:
+      label: How many people do they name, and do they give parents or spouses?
+  - type: input
+    id: link
+    attributes:
+      label: Your connection to them, if any
+      placeholder: I volunteer at the archive

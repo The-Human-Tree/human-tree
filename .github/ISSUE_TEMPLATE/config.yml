@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Remove a person, or report something private
+    url: https://thehumantree.org/contact
+    about: Issues here are public. Use this page for anything about a real person.
+  - name: Correct someone's entry
+    url: https://thehumantree.org
+    about: Find the person and edit their page. Every change is recorded.

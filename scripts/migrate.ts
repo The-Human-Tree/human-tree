@@ -1,0 +1,5 @@
+/** Brings a database up to date. Safe to repeat. Run: node --env-file=.env.online --import tsx scripts/migrate.ts */
+import { readFileSync } from 'node:fs'
+import { pool, q } from '../server/db.ts'
+for (const f of ['trees', 'safety']) { await q(readFileSync(new URL(`../db/${f}.sql`, import.meta.url), 'utf8')); console.log(`${f}.sql applied`) }
+await pool.end()

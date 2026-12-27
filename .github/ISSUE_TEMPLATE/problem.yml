@@ -1,0 +1,28 @@
+name: Something doesn't work
+description: A page, button or import that goes wrong
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: This page is public. Please leave out the names and details of living people.
+  - type: textarea
+    id: did
+    attributes:
+      label: What did you do?
+      placeholder: I opened… then clicked…
+    validations: { required: true }
+  - type: textarea
+    id: happened
+    attributes:
+      label: What happened, and what did you expect?
+    validations: { required: true }
+  - type: input
+    id: where
+    attributes:
+      label: Page address
+      placeholder: https://thehumantree.org/person/16725
+  - type: input
+    id: browser
+    attributes:
+      label: Browser and device
+      placeholder: Safari on an iPhone

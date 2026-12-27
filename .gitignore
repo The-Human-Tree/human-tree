@@ -1,0 +1,11 @@
+node_modules
+dist
+.pg
+data
+.cache
+.DS_Store
+.env*
+!.env.example
+.vercel
+screenshots
+*.log

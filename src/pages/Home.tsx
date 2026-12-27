@@ -1,0 +1,58 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { Link, useNavigate, useSearchParams } from 'react-router'
+import type { Card, PathResult, Person, Stats } from '../../shared/types.ts'
+import { api, n, SAVED, useApi, useTitle } from '../lib.ts'
+import { HOME } from '../start/paths.ts'
+import type { Dot } from '../ui/Rings.tsx'
+import { Explorer } from '../ui/Explorer.tsx'
+import { Scale } from '../ui/Scale.tsx'
+import { Face, Picker } from '../ui/bits.tsx'
+import { Icon } from '../ui/kit.tsx'
+import { FamilyChart } from '../ui/FamilyChart.tsx'
+import { SAMPLE } from '../sample.ts'
+import { TreeView } from '../ui/TreeView.tsx'
+// the first two generations of the sample page
+const SMALL = { ...SAMPLE, me: undefined, people: SAMPLE.people.slice(0, 5), links: SAMPLE.links.filter(l => ['p1', 'p2'].includes(l.a) && ['p2', 'p3', 'p4', 'p5'].includes(l.b)) }
+// the path shown first is saved with the page, and the others are requested as they are needed
+const FIRST = Object.entries(SAVED).find(([k]) => k.startsWith('/path'))?.[1] as PathResult
+type X = Card & { ext: string; connected: boolean }
+export default function Home() {
+  useTitle(); const nav = useNavigate(), [q] = useSearchParams(), here = q.get('at')
+  const { data: s } = useApi<Stats>('/stats'), { data: known } = useApi<X[]>(HOME.known), { data: solo } = useApi<X[]>(HOME.lonely), lost = solo?.filter(p => !p.connected).slice(0, 7), { data: spot } = useApi<Person>(here ? `/person/${here}` : null)
+  const [shown, setShown] = useState<PathResult | null>(here ? null : FIRST), thread = shown?.chain?.people ?? null, turn = useRef(1), timer = useRef(0)
+  const play = useCallback(async () => {
+    if (!known?.length || here) return
+    for (let k = 0; k < HOME.pairs.length; k++) {
+      const [x, y] = HOME.pairs[turn.current++ % HOME.pairs.length], p = known.find(c => c.ext === x), q = known.find(c => c.ext === y); if (!p || !q) continue
+      const r = await api<PathResult>(`/path?a=${p.id}&b=${q.id}`).catch(() => null)
+      if (r?.found) { setShown(r); return }
+    }
+  }, [known, here])
+  useEffect(() => { if (!shown) play(); return () => clearTimeout(timer.current) }, [play])
+  const dots = useMemo<Dot[] | null>(() => (here && spot && spot.est != null ? [{ id: spot.id, angle: spot.angle, est: spot.est, name: spot.name }] : here ? null : thread), [here, spot, thread])
+  const drawn = useCallback(() => { clearTimeout(timer.current); timer.current = window.setTimeout(play, 7000) }, [play])
+  const [typed, setTyped] = useState(''), first = HOME.start.map(x => known?.find(c => c.ext === x)).filter(Boolean) as X[], darwin = first[0]
+  return (
+    <>
+      <section className="hero">
+        <div className="hero-text">
+          <h1>The family tree of all humanity</h1>
+          <p className="lede">Human Tree is a free, open project to map everyone who has ever lived. Anyone can contribute.{s && ` So far, ${n(s.people)} people have been recorded.`}</p>
+          <div className="hero-find"><Picker big label="Search Human Tree" placeholder="Search Human Tree" onText={setTyped} onPick={p => nav(`/person/${p.id}`)} /></div>
+          <p className="hero-add"><Link className="btn" to="/add">Add your family</Link></p>
+          {!!first.length && <div className="starts"><span>Selected people</span>{first.map(p => <Link key={p.id} to={`/person/${p.id}`} title={p.name}><Face p={p} size={46} now /><b>{p.name.replace(/^.*? (?=(van |von )?\S+$)/i, '')}</b></Link>)}</div>}
+          {here && spot ? <p className="now"><Link to={`/person/${spot.id}`}>{spot.name}</Link> is one of {n(spot.familySize)} people in the largest connected family. <Link to="/">Clear</Link></p>
+            : shown && <p className="now"><Link to={`/connect?a=${shown.a.id}&b=${shown.b.id}`}>{shown.a.name} and {shown.b.name}</Link> are {shown.chain!.steps.length} steps apart</p>}
+        </div>
+        <Explorer thread={dots} total={s?.people ?? 0} find={typed} onDrawn={drawn} />
+      </section>
+      {s && <Scale people={s.people} />}
+      {darwin && <section className="band live"><div className="head-row"><h2>Example: Charles Darwin</h2><Link to={`/person/${darwin.id}`}>View full page</Link></div><p className="intro">Ancestors are shown above and descendants below. The thickness of a branch indicates the number of recorded ancestors.</p><div className="live-tree"><TreeView root={darwin.id} embedded /></div></section>}
+      <section className="band join"><Link className="join-art" to="/add?sample=1&step=check" aria-label="View a sample"><img src="/sample-page.jpg" alt="A handwritten page listing the members of a family" /><Icon name="arrow" size={30} /><FamilyChart tree={SMALL} small={0.4} /></Link>
+        <div><h2>Family trees from documents</h2><p>A photograph of a family Bible, a certificate or a letter can be read and drawn as a tree. The tree is shown before anything is saved. It can be kept private or made public.</p><p>In a public tree, people who may be living are hidden from everyone except the contributor. Public trees are matched with existing records, which shows how the family is related to others.</p><p className="actions"><Link className="btn big" to="/add">Add family documents</Link><Link to="/add?sample=1&step=check">View a sample</Link></p></div></section>
+      {!!lost?.length && <section className="band"><div className="head-row"><h2>Unconnected people</h2><Link to="/help?show=missing">View all</Link></div><p className="intro">The following people have no recorded connection to the largest family.</p>
+        <div className="faces">{lost.map(p => <Link key={p.id} to={`/person/${p.id}`} className="face-card"><Face p={p} size={112} /><b>{p.name}</b></Link>)}</div></section>}
+      {s && <section className="band figures"><h2>Statistics</h2><dl><div><dt>People</dt><dd>{n(s.people)}</dd></div><div><dt>Family links</dt><dd>{n(s.links)}</dd></div><div><dt>People in the largest connected family</dt><dd>{n(s.largest)}</dd></div><div><dt>Possible duplicates</dt><dd><Link to="/help">{n(s.openMatches)}</Link></dd></div><div><dt>Disputed links</dt><dd><Link to="/help?show=doubtful">{n(s.flagged)}</Link></dd></div></dl></section>}
+    </>
+  )
+}

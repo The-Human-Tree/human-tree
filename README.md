@@ -1,0 +1,67 @@
+# Human Tree
+
+A free, open project to map everyone who has ever lived in a single family tree: [thehumantree.org](https://thehumantree.org)
+
+An estimated 117 billion people have ever been born. Human Tree has records of about 11 million of them so far, from Wikidata and Dutch civil records. Anyone can add their family, correct a mistake or join two records of the same person.
+
+There are no ads, nothing is for sale, and the code is open. Read [what we promise](GOVERNANCE.md#what-we-promise).
+
+## Take part
+
+You don't need to write code.
+
+| If you have | You can |
+| --- | --- |
+| Two minutes | [Decide whether two records are the same person](https://thehumantree.org/help) |
+| A family story | [Add your family](https://thehumantree.org/add), from a document or by hand |
+| A local archive or a set of records | [Suggest a source](docs/sources.md) |
+| Another language | [Help make the site work in it](docs/first-tasks.md#languages) |
+| Some coding experience | [Pick a first task](docs/first-tasks.md) |
+
+About four in five of the people recorded come from Dutch records. Sources from Africa, Asia, Latin America and Indigenous communities are what the tree needs most.
+
+[CONTRIBUTING.md](CONTRIBUTING.md) explains how to propose a change.
+
+## Run it
+
+You need [Node.js](https://nodejs.org) 22 or later.
+
+```bash
+npm install
+npm test
+```
+
+The tests need no database, so this is enough to work on dates, relationship names, GEDCOM files and the layout of a family.
+
+To see the whole site, load the sample: about 9,000 people who have died, with some records to review. It needs [Docker](https://www.docker.com/get-started/), or any empty Postgres 17 database named in `DATABASE_URL`.
+
+```bash
+npm run sample
+npm run dev
+```
+
+Then open http://localhost:5180. `npm run db:stop` stops the database.
+
+The homepage diagram shows people from the full tree, so most of its points lead to entries that the sample doesn't have.
+
+The full set of 11 million people takes about 20 GB of disk. [Loading the full data](docs/architecture.md#loading-the-full-data) explains what you can rebuild yourself today.
+
+### Reading documents
+
+Photographs, PDF files and text are read by Claude. Everything else works without it. To turn it on, copy `.env.example` to `.env`, add a key, and restart. Git ignores `.env`.
+
+## Find your way around
+
+- [How it works](docs/architecture.md): where things are, and the rules the code keeps
+- [How records are judged](docs/evidence.md)
+- [Suggesting a source](docs/sources.md)
+- [Hosting](docs/hosting.md)
+- [How decisions are made](GOVERNANCE.md)
+
+## Living people
+
+Anyone who may be living is hidden from other visitors. To have yourself or a relative removed, use the [contact page](https://thehumantree.org/contact). Please don't post anyone's details in a public issue.
+
+## Licenses
+
+The code is under the [MIT License](LICENSE), so you can use it for anything. The data has [its own licenses](DATA-LICENSE.md): Wikidata is CC0, and the Dutch records and people's contributions are CC BY-SA 4.0.

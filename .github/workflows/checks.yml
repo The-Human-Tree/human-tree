@@ -1,0 +1,38 @@
+name: Checks
+on:
+  push: { branches: [main] }
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+  flows:
+    runs-on: ubuntu-latest
+    services:
+      db:
+        image: postgres:17
+        env: { POSTGRES_USER: humantree, POSTGRES_DB: sample_test, POSTGRES_HOST_AUTH_METHOD: trust }
+        ports: ["5544:5432"]
+        options: --health-cmd "pg_isready -U humantree" --health-interval 2s --health-timeout 3s --health-retries 30
+    env: { DATABASE_URL: "postgres://humantree@localhost:5544/sample_test", TRUST_FORWARDED: "1" }
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npm run sample
+      - run: |
+          npm run server > server.log 2>&1 &
+          for i in $(seq 60); do curl -sf localhost:5181/api/stats > /dev/null && break; sleep 1; done
+      - run: node --import tsx tests/flow.ts
+      - run: node --import tsx tests/safety.ts
+      - if: failure()
+        run: cat server.log
