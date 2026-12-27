@@ -4,7 +4,7 @@ import { QueryClientProvider } from '@tanstack/react-query'
 import type { Stats } from '../shared/types.ts'
 import { client, prefetchPerson, useApi, useTitle } from './lib.ts'
 import { Logo, Picker } from './ui/bits.tsx'
-import { Icon } from './ui/kit.tsx'
+import { GitHub, Icon, REPO } from './ui/kit.tsx'
 import Home from './pages/Home.tsx'
 import PersonPage from './pages/Person.tsx'
 import Connect from './pages/Connect.tsx'
@@ -35,10 +35,10 @@ function Shell() {
         <Link to="/" className="brand"><Logo />Human Tree</Link>
         {!home && <div className="top-search"><Picker label="Search for a person" placeholder="Search by name or by name and birth year" onPick={p => nav(`/person/${p.id}`)} /></div>}
         <button className="icon-btn plain menu-btn" aria-expanded={menu} aria-label="Menu" onClick={() => setMenu(!menu)}><Icon name={menu ? 'close' : 'menu'} size={24} /></button>
-        <nav className={menu ? 'open' : ''}><NavLink to="/connect">Relationships</NavLink><NavLink to="/help">Review</NavLink><NavLink to="/about">About</NavLink><NavLink to="/add" className="btn small">Add family</NavLink>{!!me?.trees && <NavLink to="/family" className="me">Your trees</NavLink>}{me?.mePerson && <NavLink to={`/person/${me.mePerson}`} className="me" title="View your entry">{me.name}</NavLink>}</nav>
+        <nav className={menu ? 'open' : ''}><NavLink to="/connect">Relationships</NavLink><NavLink to="/help">Review</NavLink><NavLink to="/about">About</NavLink><a className="hub icon-btn plain" href={REPO} data-tip="Source code on GitHub" data-side="below"><GitHub /><span>Source code on GitHub</span></a><NavLink to="/add" className="btn small">Add family</NavLink>{!!me?.trees && <NavLink to="/family" className="me">Your trees</NavLink>}{me?.mePerson && <NavLink to={`/person/${me.mePerson}`} className="me" title="View your entry">{me.name}</NavLink>}</nav>
       </header>
       <main id="main"><Outlet /></main>
-      {!/^\/person\//.test(loc.pathname) && <footer className="foot"><div><Link to="/" className="brand"><Logo />Human Tree</Link><p>A project to map everyone who has ever lived</p></div><div className="foot-links"><Link to="/family-trees">Family trees</Link><Link to="/related">Relationships</Link><Link to="/lists">Lists</Link><Link to="/about">About Human Tree</Link><Link to="/changes">Recent changes</Link><Link to="/help">Review</Link><Link to="/about#privacy">Privacy</Link><Link to="/contact">Contact</Link><a href="https://github.com/The-Human-Tree/human-tree">Source code</a></div><Credit /></footer>}
+      {!/^\/person\//.test(loc.pathname) && <footer className="foot"><div><Link to="/" className="brand"><Logo />Human Tree</Link><p>A project to map everyone who has ever lived</p></div><div className="foot-links"><Link to="/family-trees">Family trees</Link><Link to="/related">Relationships</Link><Link to="/lists">Lists</Link><Link to="/about">About Human Tree</Link><Link to="/changes">Recent changes</Link><Link to="/help">Review</Link><Link to="/about#privacy">Privacy</Link><Link to="/contact">Contact</Link><a className="with-icon" href={REPO}><GitHub size={17} />Source code</a></div><Credit /></footer>}
     </>
   )
 }

@@ -223,3 +223,8 @@ main{min-height:calc(100svh - 64px)}
 @media(max-width:760px){.see-also.wide:not(:has(span)){grid-template-columns:1fr 1fr;gap:.7rem 1rem}.made .cols{display:block}.who-top{gap:1rem}.who-top .face{width:76px!important;height:76px!important}.pair-top{flex-direction:column;align-items:flex-start;gap:.8rem}.tally{gap:.8rem 1.6rem}.pairs{grid-template-columns:minmax(0,1fr)}.answer{font-size:var(--t-lg)}
 .descent{padding:1.1rem .6rem;margin-inline:-.6rem}.descent li.two{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0 .6rem}.descent li.two>em{display:none}.descent:not(.one) .step{flex-direction:column;text-align:center;padding:.5rem .4rem;gap:.35rem}.descent:not(.one) ol::before{left:calc((100% - .6rem)/4);right:calc((100% - .6rem)/4)}
 .house ul{margin-left:8px;padding-left:12px}.house ul>li::before{left:-12px;width:9px}.marriage>ul.kin{margin-left:.4rem;padding-left:.5rem}}
+
+.top nav a.hub{color:var(--ink);padding:0;margin:0 -.5rem}.top nav a.hub:hover{color:var(--trunk)}.hub>span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.with-icon{display:inline-flex;align-items:center;gap:.4em}
+.part ul{list-style:none;padding:0;margin:1.8rem 0 0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(1.4rem,3vw,2.6rem)}.part li{display:flex;flex-direction:column;align-items:flex-start;border-top:3px solid var(--leaf);padding-top:1rem}.part li p{margin:.4rem 0 1.2rem}.part li>:last-child{margin-top:auto}
+@media(max-width:900px){.part ul{grid-template-columns:minmax(0,1fr)}.top nav a.hub{display:flex;width:auto;height:auto;justify-content:flex-start;gap:.6rem;margin:0;padding:.7rem 0}.hub>span{position:static;width:auto;height:auto;clip-path:none}.hub[data-tip]::after{display:none}}
