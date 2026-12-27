@@ -1,11 +1,17 @@
-/** Family relationships for the pages made in advance. Nobody who may be living is ever visited, except to be counted. */
+/** Family relationships for the pages made in advance. Living people who are not public figures are never visited, except to be counted. */
 import { Graph, PARENT, CHILD, SPOUSE } from '../../server/graph.ts'
 import { copyInts, NONE } from '../../server/db.ts'
 import { bloodName, type Sex } from '../../shared/kinship.ts'
+/** Perhaps living. Stricter than the site: also anyone born after 1900 with no death on record. */
+export const LIVING = `(living or (death_year is null and death_date is null and coalesce(birth_year,est_year,0)>1900))`
+/** Living people who may be named here: adults with articles in at least 20 language editions of Wikipedia, English among them. People known mainly for crimes are left out, for the sake of their families. */
+export const PUBLIC = `(wiki_title is not null and fame>=20 and coalesce(birth_year,0) between 1900 and extract(year from now())::int-19 and coalesce(description,'') !~* '\\m(criminals?|murder|killer|terroris|convicted|fugitive|drug lord|sex offender|rapist|gangster|mobster|pornographic)')`
+export const OPEN = `(not hidden and not withheld and merged_into is null and (not ${LIVING} or ${PUBLIC}))`
 export type Line = { /** Shared ancestors: one person, or a couple. */ top: number[]; left: number[]; right: number[]; half: boolean }
 export class Kin extends Graph {
-  /** 1 for anyone who may be living (stricter than the site: born after 1900 with no death on record), is hidden, or has been merged into another entry. */
-  shut!: Uint8Array; private open_ = false
+  /** 1 for anyone who must not be named: living and not a public figure, hidden, or merged into another entry. */
+  shut!: Uint8Array; /** 1 for public figures who are living. */ alive!: Uint8Array; private open_ = false
+  private sex!: Uint8Array; /** 1 when several fathers are recorded, 2 for several mothers, 3 for both. */ private rival!: Uint8Array; private sure_ = false
   /** 2 for anyone with a year of birth on record, 1 with only a year of death. */
   dated!: Uint8Array
   /** From child to parent, for parentage that is a rumour, or rejected by historians, but recorded as if certain. */
@@ -13,14 +19,23 @@ export class Kin extends Graph {
   static async read(path: string) {
     const g = Object.setPrototypeOf(Graph.open(path), Kin.prototype) as Kin; g.shut = new Uint8Array(g.n + 1); g.dated = new Uint8Array(g.n + 1); g.alleged = new Map()
     await copyInts('select id, case when birth_year is null then 1 else 2 end from person where birth_year is not null or death_year is not null', 2, r => { g.dated[r[0]] = r[1] })
-    await copyInts('select id from person where living or hidden or withheld or merged_into is not null or (death_year is null and death_date is null and coalesce(birth_year,est_year)>1900)', 1, r => { g.shut[r[0]] = 1 }); return g
+    await copyInts(`select id from person where not ${OPEN}`, 1, r => { g.shut[r[0]] = 1 })
+    const sex = new Uint8Array(g.n + 1); await copyInts("select id, case sex when 'M' then 1 else 2 end from person where sex<>'U'", 2, r => { sex[r[0]] = r[1] })
+    g.sex = sex; g.rival = new Uint8Array(g.n + 1); for (let c = 1; c <= g.n; c++) { let m = 0, f = 0; for (let i = g.off[c]; i < g.off[c + 1]; i++) if (g.kind[i] === PARENT) { if (sex[g.nbr[i]] === 1) m++; else if (sex[g.nbr[i]] === 2) f++ } g.rival[c] = (m > 1 ? 1 : 0) | (f > 1 ? 2 : 0) }
+    g.alive = new Uint8Array(g.n + 1); await copyInts(`select id from person where ${OPEN} and ${LIVING}`, 1, r => { g.alive[r[0]] = 1 }); return g
   }
   override *around(id: number): Generator<[number, number]> {
     for (let i = this.off[id]; i < this.off[id + 1]; i++) { const y = this.nbr[i], k = this.kind[i]; if (!this.open_ && this.shut[y]) continue
       if (k === PARENT ? this.wrong(y, id) : k === CHILD && this.wrong(id, y)) continue; yield [y, k] }
   }
   /** Parentage to leave out: what is only alleged, and a parent born after the child or less than ten years before. */
-  private wrong(parent: number, child: number) { const p = this.est[parent], c = this.est[child]; return (p > c - 10 && p !== NONE && c !== NONE && this.dated[parent] === 2 && this.dated[child] === 2) || (this.alleged.size > 0 && this.alleged.get(child) === parent) }
+  private wrong(parent: number, child: number) { const p = this.est[parent], c = this.est[child]; return (p > c - 10 && p !== NONE && c !== NONE && this.dated[parent] === 2 && this.dated[child] === 2) || (this.sure_ && this.disputed(parent, child)) || (this.alleged.size > 0 && this.alleged.get(child) === parent) }
+  /** Another parent of the same sex is recorded: an adoption, doubt about the parents, a mistake, or the same parent entered twice. */
+  disputed(parent: number, child: number) { return (this.rival[child] & this.sex[parent]) > 0 }
+  /** Runs something that follows only undisputed parents. */
+  sure<T>(f: () => T): T { this.sure_ = true; try { return f() } finally { this.sure_ = false } }
+  /** People on a line whose parent on that line is disputed. */
+  doubts(l: Line) { return [l.left, l.right].flatMap(side => side.filter((c, i) => (i ? this.disputed(side[i - 1], c) : l.top.some(t => this.disputed(t, c))))) }
   /** More than two parents are recorded: an adoption, doubt about the parents, or the same parent entered twice. */
   unsure(x: number) { return this.counting(() => this.parents(x)).length > 2 }
   /** Runs something that only counts people, including those who may be living. */
@@ -52,7 +67,7 @@ export class Kin extends Graph {
     return out
   }
   /** A line is weak when three or more of the people on it have no dates at all: such lines are often guesses. */
-  weak(l: Line) { return [...l.left, ...l.right].filter(x => !this.dated[x]).length > 2 }
+  weak(l: Line) { if (this.doubts(l).some(x => this.alive[x])) return true; return [...l.left, ...l.right].filter(x => !this.dated[x]).length > 2 }
   /** What the second person is to the first. */
   static words(l: Line, sex: Sex) { const w = bloodName(l.left.length, l.right.length, sex); return l.half ? (/^\d/.test(w) ? 'half ' : 'half-') + w : w }
   /** Well-known blood relatives of one person within a number of steps, with the closest relationship to each. */

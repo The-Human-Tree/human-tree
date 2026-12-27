@@ -5,7 +5,7 @@
 1. **No ads, and nothing for sale.** Not the site, not the data and not anyone's details.
 2. **Open code.** Everything that runs the site is in this repository, under the [MIT License](LICENSE).
 3. **Open data.** The public tree belongs to nobody. We're working toward a regular download of all of it, without anyone who may be living, so that anyone could carry on without us.
-4. **Living people come first.** When openness and someone's privacy pull in different directions, privacy wins.
+4. **Living people come first.** When openness and someone's privacy pull in different directions, privacy wins. Public figures are the one exception: adults with an English Wikipedia article are shown by name, with only their year of birth, and anyone can ask to be removed.
 
 These can be made stronger. They won't be weakened.
 

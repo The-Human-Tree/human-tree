@@ -8,9 +8,9 @@ const { renderMade, render } = await import(server) as { renderMade: (d: Page) =
 const { pages, people } = JSON.parse(readFileSync(source, 'utf8')) as { pages: Page[]; people: number[] }
 // Someone may have been hidden or removed since the content was prepared. Their pages are left out until it is prepared again.
 const live = await fetch(`${process.env.API_URL ?? SITE}/api/stats`).then(r => (r.ok ? r.json() : Promise.reject(new Error(String(r.status))))) as { gone?: number[] }
-const gone = new Set((live.gone ?? []).filter(x => people.includes(x))), names = (x: any): boolean => !!x && typeof x === 'object' && (Array.isArray(x) ? x.some(names) : gone.has(x.id) || Object.values(x).some(names))
+const gone = new Set((live.gone ?? []).filter(x => people.includes(x))), names = (p: Page) => !!p.names?.some(x => gone.has(x))
 const made = gone.size ? pages.filter(p => !names(p)) : pages, left = new Set(made.map(p => p.path)); if (gone.size) console.log(`${pages.length - made.length} pages left out: ${gone.size} people were hidden`)
-if (gone.size) for (const p of made) { if (p.kind === 'index') for (const g of p.groups) g.links = g.links.filter(l => left.has(l.to)); else p.related = p.related.filter(l => left.has(l.to)) }
+if (gone.size) for (const p of made) { if (p.kind === 'index') for (const g of p.groups) g.links = g.links.filter(l => left.has(l.to)); else p.related = p.related.filter(l => left.has(l.to)); if (p.kind === 'index') p.faces = p.faces.filter(f => !gone.has(f.id)) }
 
 const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
 const fonts = readdirSync(out + '/assets').filter(f => /^(young-serif-latin-400-normal|atkinson-hyperlegible-next-latin-wght-normal)-.*\.woff2$/.test(f))
@@ -23,14 +23,14 @@ function data(d: Page) {
   if (d.kind === 'person') all.push({ '@type': 'Person', name: d.p.name, url: SITE + d.path, description: d.p.description ?? undefined, birthDate: day(d.p.born), deathDate: day(d.p.died), sameAs: [`https://www.wikidata.org/wiki/${d.qid}`, `https://en.wikipedia.org/wiki/${d.wiki}`], parent: d.parents.map(brief), sibling: d.siblings.map(s => brief(s.p)), spouse: d.marriages.flatMap(m => (m.spouse ? [brief(m.spouse)] : [])), children: d.marriages.flatMap(m => m.children.map(brief)) })
   return `<script type="application/ld+json">${JSON.stringify({ '@context': 'https://schema.org', '@graph': all }).replace(/</g, '\\u003c')}</script>`
 }
-const index: Record<string, [number, number]> = {}, parts: Buffer[] = []; let at = 0, plain = 0, widest = 0
-const add = (path: string, html: string) => { const z = brotliCompressSync(html); index[path] = [at, z.length]; parts.push(z); at += z.length; plain += html.length; widest = Math.max(widest, html.length) }
+const index: Record<string, [number, number, number[]]> = {}, parts: Buffer[] = []; let at = 0, plain = 0, widest = 0
+const add = (path: string, html: string, who: number[] = []) => { const z = brotliCompressSync(html); index[path] = [at, z.length, who]; parts.push(z); at += z.length; plain += html.length; widest = Math.max(widest, html.length) }
 for (const d of made) {
   let html = frame
   html = set(html, /(<title>)[^<]*(<\/title>)/, `${d.title} · Human Tree`); html = set(html, /(<meta name="description" content=")[^"]*(")/, d.about)
   html = set(html, /(<meta property="og:title" content=")[^"]*(")/, d.title); html = set(html, /(<meta property="og:description" content=")[^"]*(")/, d.about); html = set(html, /(<link rel="canonical" href=")[^"]*(")/, SITE + d.path)
   html = html.replace('</head>', () => `<meta property="og:url" content="${SITE + d.path}">${data(d)}</head>`)
-  add(d.path, html.replace('<div id="root"></div>', () => `<div id="root" data-page="made">${renderMade(d)}</div>`))
+  add(d.path, html.replace('<div id="root"></div>', () => `<div id="root" data-page="made">${renderMade(d)}</div>`), d.names)
 }
 // for an address with no page: only the frame, marked as not found
 add('', frame.replace('</head>', '<meta name="robots" content="noindex"></head>').replace('<div id="root"></div>', () => `<div id="root" data-page="shell">${render('/family').replace(/<main id="main">[\s\S]*<\/main>/, '<main id="main"></main>')}</div>`))

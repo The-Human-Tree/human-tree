@@ -23,7 +23,7 @@ The names in the homepage diagram are files in the site itself (`src/ring`). Whe
 
 ## Pages for search engines
 
-About 950 pages are finished ahead of time: family trees at `/family-trees`, relationships between two people at `/related`, and lists at `/lists`. They answer questions people type into search engines. They never touch the database, so crawlers cost nothing. The millions of ordinary pages at `/person` and `/connect` are closed to crawlers in `public/robots.txt`, because each visit would wake the database.
+About 1,200 pages are finished ahead of time: family trees at `/family-trees`, relationships between two people at `/related`, and lists at `/lists`. They answer questions people type into search engines. They never touch the database, so crawlers cost nothing. The millions of ordinary pages at `/person` and `/connect` are closed to crawlers in `public/robots.txt`, because each visit would wake the database.
 
 `scripts/pages/make.ts` chooses the pages and writes `pages.json` from the clean copy of the database. It takes about a minute:
 
@@ -31,13 +31,13 @@ About 950 pages are finished ahead of time: family trees at `/family-trees`, rel
 DATABASE_URL=... DATA_DIR=.cache/web node --max-old-space-size=8192 --import tsx scripts/pages/make.ts
 ```
 
-`scripts/build-online.sh` then draws them and writes the sitemap. They are packed into one small file and served by `server/pages.ts`, which Vercel keeps copies of until the next deployment.
+`scripts/build-online.sh` then draws them and writes the sitemap. They are packed into one small file and served by `server/pages.ts`, which Vercel keeps copies of until the public tree changes.
 
-- **Who has a page** is decided by `scripts/pages/wanted.json`: historical people, pairs and families that people were found to search for in 2026. To add one, add its Wikidata number.
+- **Who has a page** is decided by `scripts/pages/wanted.json`: people, pairs and families that were found to be searched for in 2026, and well-known living people. To add one, add its Wikidata number.
 - **Weak pages are left out**: a person with fewer than five close relatives, a relationship too distant to follow, or a line of descent on which three or more people have no dates.
-- **Nobody who may be living is named**, whoever they are. They are only counted. `make.ts` stops if one slips through.
+- **Living people are named only if they are public figures**: adults with Wikipedia articles in at least 20 languages, English among them, and not known mainly for a crime. Only the year of birth is given. Everyone else who may be living is only counted, and on a living person's own page not even that. `PUBLIC` in `scripts/pages/kin.ts` is the rule, and `make.ts` stops if anyone else slips through.
 - **Parentage that is only alleged** goes in the `alleged` list in `wanted.json`, and is then ignored.
-- **When someone is hidden**, deploy again. Pages that name them are left out of the next build, but stay online until then.
+- **When someone is hidden**, every page that names them is taken down at once and answers 410, and links to it are removed. The next build leaves them out.
 
 ## Visit statistics
 

@@ -59,7 +59,7 @@ Photographs, PDF files and text are read by Claude. Everything else works withou
 
 ## Living people
 
-Anyone who may be living is hidden from other visitors. To have yourself or a relative removed, use the [contact page](https://thehumantree.org/contact). Please don't post anyone's details in a public issue.
+Anyone who may be living is hidden from other visitors, except adults with an English Wikipedia article. To have yourself or a relative removed, use the [contact page](https://thehumantree.org/contact). Please don't post anyone's details in a public issue.
 
 ## Licenses
 
