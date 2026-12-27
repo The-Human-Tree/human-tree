@@ -62,7 +62,7 @@ The rules cost nothing. The AI needs two settings in the Vercel project, and ask
 Until it is tested, the AI only makes suggestions. The test runs on your computer against the clean copy, costs a few dollars and stops at `--limit`. Then copy the result, `upkeep_exam` in the `meta` table, to the online database:
 
 ```bash
-DATABASE_URL=... node --env-file=.env --import tsx scripts/upkeep/exam.ts --ai --limit=6
+DATABASE_URL=... node --env-file=.env --import tsx scripts/upkeep/exam.ts --ai --limit=8
 ```
 
 Without `--ai` it measures the rules, which is free. On 27 December 2026 the rules were wrong in none of 93 merges with a known answer, so the true error is below about 3%. They mistook none of 5,179 healthy parents for a namesake.

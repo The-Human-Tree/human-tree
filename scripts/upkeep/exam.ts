@@ -1,10 +1,10 @@
 /** Measures how often upkeep is wrong, on cases whose answer is known but kept from it. Changes nothing in the tree.
- *  Without anything it tests the rules, which is free. With --ai it tests the AI (at most 6 dollars, or --limit=2) and stores the result; the AI may act only if that result is good enough. */
+ *  Without anything it tests the rules, which is free. With --ai it tests the AI (at most 8 dollars, or --limit=2) and stores the result; the AI may act only if that result is good enough. */
 import { pool, q } from '../../server/db.ts'
 import { kin, linkFacts, matchFacts, setMeta, type Exam, type Full } from '../../server/upkeep.ts'
 import { judgeMatch, namesake, sameRelative, type Kin, type Verdict } from '../../server/judge.ts'
 import { ask, MODELS, VERSION, type Kind } from '../../server/ask.ts'
-const AI = process.argv.includes('--ai'), LIMIT = Number(process.argv.find(a => a.startsWith('--limit='))?.slice(8) ?? 6)
+const AI = process.argv.includes('--ai'), LIMIT = Number(process.argv.find(a => a.startsWith('--limit='))?.slice(8) ?? 8)
 const upper = (wrong: number, n: number) => { // 95% upper bound of the error (Wilson); with no mistakes, the rule of three
   if (!n) return 1; if (!wrong) return Math.min(1, 3 / n); const z = 1.645, p = wrong / n; return (p + z * z / (2 * n) + z * Math.sqrt((p * (1 - p) + z * z / (4 * n)) / n)) / (1 + z * z / n) }
 const say = (what: string, wrong: number, n: number, extra = '') => console.log(`${what}: ${wrong} wrong of ${n} (${n ? (100 * wrong / n).toFixed(1) : '-'}%, at most ${(100 * upper(wrong, n)).toFixed(1)}% with 95% confidence)${extra}`)
