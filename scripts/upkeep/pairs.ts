@@ -10,7 +10,9 @@ const from = arg('from'), found: { a: number; b: number }[] = from ? JSON.parse(
 console.log(`${found.length} new pairs`); if (arg('save')) writeFileSync(arg('save')!, JSON.stringify(found))
 if (WRITE) {
   await q(`insert into match(a,b,score,evidence) select x.a,x.b,0.9,'{}' from jsonb_to_recordset($1::jsonb) x(a int,b int) order by x.a,x.b on conflict(a,b) do nothing`, [JSON.stringify(found)])
-  const open = await q(`select id from match where status='open' order by a,b`); let n = 0; for (const [i, m] of open.entries()) { if (await settleMatch(m.id, false)) n++; if (i % 50 === 49) console.log(`${i + 1} of ${open.length}`) }
+  const open = await q(`select id from match where status='open' order by a,b`); let n = 0, i = 0
+  // merges wait for each other in the database, so only the looking is done at once
+  await Promise.all(Array.from({ length: 8 }, async () => { while (i < open.length) { const m = open[i++]; try { if (await settleMatch(m.id, false)) n++ } catch (e) { console.error('not settled, run this again:', m.id, (e as Error).message) } if (i % 50 === 0) console.log(`${i} of ${open.length}`) } }))
   console.log(await q(`select r.action, count(*)::int n from revision r where r.action in ('merge','reject') group by 1`), `${n} settled, ${(await q(`select count(*)::int n from match where status='open'`))[0].n} left for people`)
 }
 await pool.end()
