@@ -8,9 +8,10 @@ The site is at https://thehumantree.org. It runs on Vercel: a static website and
 2. Copy `.cache/angle.bin` and `.cache/ring.bin` to `.cache/web`, then run `DATABASE_URL=... DATA_DIR=.cache/web node --max-old-space-size=8192 --import tsx scripts/graph-file.ts`.
 3. Load that same copy into the online database, and set `DATABASE_URL` in the Vercel project.
 4. If the people have changed, make the homepage diagram again: `scripts/ring-pack.ts` with the same two settings, then `node scripts/ring-poster.ts` with `npm run dev` running.
-5. Run `scripts/build-online.sh`, then `npx vercel deploy --prebuilt --prod --scope <team>`.
+5. Make the pages for search engines, described below.
+6. Run `scripts/build-online.sh`, then `npx vercel deploy --prebuilt --prod --scope <team>`.
 
-If the online database is ever loaded afresh, make `graph.bin` and `start.json` again from the same copy.
+If the online database is ever loaded afresh, make `graph.bin`, `start.json` and `pages.json` again from the same copy.
 
 How it stays fast:
 
@@ -19,6 +20,30 @@ How it stays fast:
 - **A cold start.** The whole tree takes about 5 seconds to open. Until then, a person's page is read from the database (`server/nearby.ts`), marked `partial`, and completed a moment later.
 
 The names in the homepage diagram are files in the site itself (`src/ring`). When an administrator hides someone, their name is left out at once. Make the diagram again and deploy from time to time, so that the name also leaves the file.
+
+## Pages for search engines
+
+About 950 pages are finished ahead of time: family trees at `/family-trees`, relationships between two people at `/related`, and lists at `/lists`. They answer questions people type into search engines. They never touch the database, so crawlers cost nothing. The millions of ordinary pages at `/person` and `/connect` are closed to crawlers in `public/robots.txt`, because each visit would wake the database.
+
+`scripts/pages/make.ts` chooses the pages and writes `pages.json` from the clean copy of the database. It takes about a minute:
+
+```bash
+DATABASE_URL=... DATA_DIR=.cache/web node --max-old-space-size=8192 --import tsx scripts/pages/make.ts
+```
+
+`scripts/build-online.sh` then draws them and writes the sitemap. They are packed into one small file and served by `server/pages.ts`, which Vercel keeps copies of until the next deployment.
+
+- **Who has a page** is decided by `scripts/pages/wanted.json`: historical people, pairs and families that people were found to search for in 2026. To add one, add its Wikidata number.
+- **Weak pages are left out**: a person with fewer than five close relatives, a relationship too distant to follow, or a line of descent on which three or more people have no dates.
+- **Nobody who may be living is named**, whoever they are. They are only counted. `make.ts` stops if one slips through.
+- **Parentage that is only alleged** goes in the `alleged` list in `wanted.json`, and is then ignored.
+- **When someone is hidden**, deploy again. Pages that name them are left out of the next build, but stay online until then.
+
+## Visit statistics
+
+The site counts visits with Vercel Web Analytics, which sets no cookies. `src/visits.ts` removes the number of the person or tree from every address before it is sent, and everything after a `?`. It counts nothing on the Admin and Contact pages, or for browsers that ask not to be tracked. The free plan covers 50,000 events a month, then stops counting.
+
+## Reading documents
 
 Document reading online needs `ANTHROPIC_API_KEY` in the Vercel project. Spending stops at `READING_BUDGET` dollars in total and `READING_BUDGET_PER_VISITOR` a day, both counted in the `reading` table.
 

@@ -8,7 +8,7 @@ import { api, client, life, photo, photoFallback, dropToken, setToken, token, us
 export const Logo = ({ size = 34 }: { size?: number }) => (
   <svg className="logo" width={size} height={size} viewBox="0 0 32 32" aria-hidden="true"><mask id="crown"><path fill="#fff" d="M0 0h32v32H0z"/><circle cx="16" cy="12.800" r="5.400"/><path d="M10.900 23.300a5.100 5.100 0 0 1 10.200 0V32H10.900z"/></mask><circle cx="16" cy="14" r="13.500" fill="#5dab3c" mask="url(#crown)"/><path fill="#17573a" d="M16 8.900a3.900 3.900 0 1 1 0 7.800 3.900 3.900 0 0 1 0-7.800zM12.400 21.800a3.600 3.600 0 0 1 7.200 0v9.700h-7.200z"/></svg>
 )
-const initials = (name: string) => { const w = name.replace(/\(.*?\)/g, '').split(/\s+/).filter(x => /^\p{Lu}/u.test(x)); return ((w[0]?.[0] ?? name[0] ?? '') + (w.length > 1 ? w.at(-1)![0] : '')).toUpperCase() }
+export const initials = (name: string) => { const w = name.replace(/\(.*?\)/g, '').split(/\s+/).filter(x => /^\p{Lu}/u.test(x)); return ((w[0]?.[0] ?? name[0] ?? '') + (w.length > 1 ? w.at(-1)![0] : '')).toUpperCase() }
 export function Face({ p, size = 44, now }: { p: Pick<Card, 'image' | 'sex' | 'private' | 'name'>; size?: number; /** Load at once, because it is seen first. */ now?: boolean }) {
   const el = useRef<HTMLImageElement>(null), [step, setStep] = useState(0), [ok, setOk] = useState(false), w = size > 90 ? 500 : 120
   useEffect(() => { setStep(0); setOk(!!el.current?.complete && !!el.current.naturalWidth) }, [p.image])

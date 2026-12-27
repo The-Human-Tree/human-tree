@@ -20,6 +20,8 @@ For people changing the code. To set it up, see the [README](../README.md).
 | `src/ui/Rings.tsx` | The whole tree seen from above, one leaf per person |
 | `src/ui/TreeView.tsx` | The living tree around one person: layout, movement, growing branches |
 | `src/ui/Climb.tsx` | The route between two people, drawn up to parents and down to children |
+| `scripts/pages/`, `src/landing/` | The pages made in advance for search engines: family trees, relationships and lists |
+| `src/visits.ts` | Visit statistics, with people's numbers and searches removed |
 | `src/app.css` | The look |
 
 ## Rules the code keeps
@@ -27,6 +29,7 @@ For people changing the code. To set it up, see the [README](../README.md).
 A change that breaks one of these won't be merged. To change a rule itself, [open a proposal](../GOVERNANCE.md#how-decisions-are-made).
 
 - **Living people are hidden.** Anyone without a death date who could have been born in the last 110 years is masked on the server, unless they are an adult with an English Wikipedia article. Whoever added them can still see them.
+- **Pages for search engines never name anyone who may be living**, even a public figure. See [hosting](hosting.md#pages-for-search-engines).
 - **Private trees are stored apart.** They live only in the `tree` table and never enter the people, search or graph until their owner publishes them. Publishing is an ordinary change, so it can be undone, which makes the tree private again.
 - **The preview is the rule.** `mayBeLiving` in `shared/tree.ts` decides who is hidden, both on the server and in "What others will see". Contributors can also hide someone who has died (`person.withheld`).
 - **Private trees see numbers only.** `/api/gain` returns how many people may match and how large that family is, never names.

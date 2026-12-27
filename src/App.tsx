@@ -15,6 +15,7 @@ import About from './pages/About.tsx'
 import Changes from './pages/Changes.tsx'
 import Contact from './pages/Contact.tsx'
 import Admin from './pages/Admin.tsx'
+import Landing from './landing/Landing.tsx'
 
 /** Names only the sources that this copy of the tree holds. */
 function Credit() { const { data: s } = useApi<Stats>('/stats'), dutch = s?.sources.some(x => x.source === 'openarchives'); return <p className="credit">Data from <a href="https://www.wikidata.org">Wikidata</a> (CC0){dutch && <> and <a href="https://www.openarchieven.nl">Open Archives</a> (CC BY-SA 4.0)</>}. Photographs from Wikimedia Commons.</p> }
@@ -37,7 +38,7 @@ function Shell() {
         <nav className={menu ? 'open' : ''}><NavLink to="/connect">Relationships</NavLink><NavLink to="/help">Review</NavLink><NavLink to="/about">About</NavLink><NavLink to="/add" className="btn small">Add family</NavLink>{!!me?.trees && <NavLink to="/family" className="me">Your trees</NavLink>}{me?.mePerson && <NavLink to={`/person/${me.mePerson}`} className="me" title="View your entry">{me.name}</NavLink>}</nav>
       </header>
       <main id="main"><Outlet /></main>
-      {!/^\/person\//.test(loc.pathname) && <footer className="foot"><div><Link to="/" className="brand"><Logo />Human Tree</Link><p>A project to map everyone who has ever lived</p></div><div className="foot-links"><Link to="/about">About Human Tree</Link><Link to="/changes">Recent changes</Link><Link to="/help">Review</Link><Link to="/about#privacy">Privacy</Link><Link to="/contact">Contact</Link></div><Credit /></footer>}
+      {!/^\/person\//.test(loc.pathname) && <footer className="foot"><div><Link to="/" className="brand"><Logo />Human Tree</Link><p>A project to map everyone who has ever lived</p></div><div className="foot-links"><Link to="/family-trees">Family trees</Link><Link to="/related">Relationships</Link><Link to="/lists">Lists</Link><Link to="/about">About Human Tree</Link><Link to="/changes">Recent changes</Link><Link to="/help">Review</Link><Link to="/about#privacy">Privacy</Link><Link to="/contact">Contact</Link><a href="https://github.com/The-Human-Tree/human-tree">Source code</a></div><Credit /></footer>}
     </>
   )
 }
@@ -46,6 +47,6 @@ function Lost() { useTitle('Page not found'); return <div className="page narrow
 export const App = () => (
   <QueryClientProvider client={client}><Routes><Route element={<Shell />}>
     <Route index element={<Home />} /><Route path="person/:id" element={<PersonPage />} /><Route path="connect" element={<Connect />} /><Route path="tree/:id" element={<ToPerson />} />
-    <Route path="add" element={<Add />} /><Route path="family" element={<Families />} /><Route path="family/:id" element={<Family />} /><Route path="help" element={<Help />} /><Route path="about" element={<About />} /><Route path="changes" element={<Changes />} /><Route path="contact" element={<Contact />} /><Route path="admin" element={<Admin />} /><Route path="*" element={<Lost />} />
+    <Route path="add" element={<Add />} /><Route path="family" element={<Families />} /><Route path="family/:id" element={<Family />} /><Route path="help" element={<Help />} /><Route path="about" element={<About />} /><Route path="changes" element={<Changes />} /><Route path="contact" element={<Contact />} /><Route path="admin" element={<Admin />} />{['family-trees', 'related', 'lists'].map(p => <Route key={p} path={`${p}/:page?`} element={<Landing />} />)}<Route path="*" element={<Lost />} />
   </Route></Routes></QueryClientProvider>
 )

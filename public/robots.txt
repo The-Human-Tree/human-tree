@@ -1,2 +1,19 @@
+# Entries are drawn from the database, one page for each of several million people. Pages about well-known people and families are listed in the sitemap.
 User-agent: *
 Disallow: /api/
+Disallow: /person/
+Disallow: /tree/
+Disallow: /family/
+Disallow: /connect?
+Disallow: /help?
+Disallow: /contact?
+Disallow: /admin
+
+# Link previews
+User-agent: Twitterbot
+User-agent: facebookexternalhit
+User-agent: LinkedInBot
+User-agent: Slackbot
+Disallow: /api/
+
+Sitemap: https://thehumantree.org/sitemap.xml

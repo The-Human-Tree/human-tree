@@ -9,6 +9,7 @@ export const HOME = { pairs, start, stats: '/stats', known: `/by-ext?ids=${[...n
 /** Which page was built in advance for an address, if any. Must agree with the addresses in scripts/build-online.sh. */
 export function built(path: string, search: string): string | null {
   const q = new URLSearchParams(search), p = path.replace(/(.)\/$/, '$1')
+  if (/^\/(family-trees|related|lists)(\/[a-z0-9-]+)?$/.test(p)) return 'made'
   if (p === '/') return q.has('at') ? null : 'index'
   if (/^\/person\/\d+$/.test(p)) return 'person'
   if (p === '/help') return q.has('person') ? null : q.has('show') ? { doubtful: 'help-doubtful', missing: 'help-missing' }[q.get('show')!] ?? null : 'help'
