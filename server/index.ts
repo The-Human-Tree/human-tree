@@ -143,9 +143,13 @@ app.get('/api/path', async (r: any) => {
   const [ca, cb] = await cards([a, b], me?.id)
   if (!p) { return { found: false, a: ca, b: cb ?? ca, ms, visited: 0, sizeA: g.familySize(a), sizeB: g.familySize(b) } }
   const sexOf = async (ids: number[]) => { const m = await rows(ids); return ids.map(i => (m.get(i)?.sex ?? 'U') as Sex) }
+  const named = async (ids: number[], steps: number[]) => {
+    const up = (i: number) => (ids[i] == null ? [] : g.of(ids[i], PARENT)), l = legs(steps, await sexOf(ids), { parents: i => up(i).length > 1, half: i => { const x = up(i - 1), y = up(i + 1); return x.length > 1 && y.length > 1 && x.filter(p => y.includes(p)).length === 1 } })
+    return { l, words: phrase(l) }
+  }, way = p.steps.length ? await named(p.ids, p.steps) : null
   return {
-    found: true, a: ca, b: cb ?? ca, ms, visited: p.visited, chain: { people: await chain(p.ids, me?.id ?? null), steps: p.steps },
-    blood: bl ? { people: await chain(bl.ids, me?.id ?? null), steps: bl.steps, ancestor: bl.ancestor, words: phrase(legs(bl.steps, await sexOf(bl.ids))) || 'the same person' } : null,
+    found: true, a: ca, b: cb ?? ca, ms, visited: p.visited, chain: { people: await chain(p.ids, me?.id ?? null), steps: p.steps, words: way && way.l.length <= 3 ? way.words : undefined },
+    blood: bl ? { people: await chain(bl.ids, me?.id ?? null), steps: bl.steps, ancestor: bl.ancestor, words: (await named(bl.ids, bl.steps)).words || 'the same person' } : null,
   }
 })
 app.get('/api/islands', async (r: any) => { // well-known people nobody has connected yet

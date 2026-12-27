@@ -27,6 +27,7 @@ export default function Connect() {
           {!a || !b ? <><h1 className="verdict">Find a relationship</h1><p className="hint">This tool finds the shortest path between two people through parents, children and marriages.</p></> : null}
           {r?.found && view && <>
             <h1 className="verdict">{r.chain!.steps.length === 0 ? 'Both entries are the same person' : blood && r.blood ? <>{r.b.name} is {r.a.name}’s {r.blood.words}</> : <>{r.a.name} and {r.b.name} are {plural(r.chain!.steps.length, 'step')} apart</>}</h1>
+            {!r.blood && r.chain!.words && <p>{r.b.name} is {r.a.name}’s {r.chain!.words}.</p>}
             {r.blood && r.chain!.steps.length > 0 && (same ? <p>They share a recorded ancestor. {r.b.name} is {r.a.name}’s {r.blood.words}.</p> : <div className="seg" role="group" aria-label="Path shown"><button aria-pressed={!blood} onClick={() => setBlood(false)}>Shortest path</button><button aria-pressed={blood} onClick={() => setBlood(true)}>Common ancestor</button></div>)}
             {!r.blood && r.chain!.steps.length > 0 && <p>They have no recorded common ancestor. The path includes at least one marriage.</p>}
             <p className="hint small">Each step is a parent, child or marriage. Genealogies from before about 800 are often legendary.</p>

@@ -12,7 +12,7 @@ export type Person = Card & {
 }
 export type PathResult = {
   found: boolean; a: Card; b: Card; ms: number; visited: number
-  chain?: { people: (Card & { angle: number })[]; steps: number[] }
+  chain?: { people: (Card & { angle: number })[]; steps: number[]; /** The relationship in words, when it is short enough to follow. */ words?: string }
   blood?: { people: (Card & { angle: number })[]; steps: number[]; ancestor: number; words: string } | null
   sizeA?: number; sizeB?: number
 }
