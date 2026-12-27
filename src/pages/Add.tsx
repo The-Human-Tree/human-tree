@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router'
 import type { Draft } from '../../shared/tree.ts'
-import { parseGedcom } from '../../shared/gedcom.ts'
+import { gedText, parseGedcom } from '../../shared/gedcom.ts'
 import { lines, plural, useApi, useTitle } from '../lib.ts'
 import { Bone, Wait } from '../ui/bits.tsx'
 import { Icon, IconButton } from '../ui/kit.tsx'
@@ -51,7 +51,7 @@ function Start({ draft, onResume, onDrop, onTree }: { draft: Draft | null; onRes
   const off = set?.ready === false
   useEffect(() => () => stop.current?.abort(), [])
   const take = async (list: Iterable<File>) => { setErr(''); setOpening(true); try { for (const f of list) {
-    if (/\.(ged|gedcom)$/i.test(f.name)) { const g = parseGedcom(await f.text()); return onTree(asTyped({ title: f.name.replace(/\.\w+$/, ''), people: g.people.map(({ birthYear, deathYear, ...p }: any) => ({ ...p, deceased: p.deceased || undefined })), links: g.links }), []) }
+    if (/\.(ged|gedcom)$/i.test(f.name)) { const g = parseGedcom(gedText(await f.arrayBuffer())); return onTree(asTyped({ title: f.name.replace(/\.\w+$/, ''), people: g.people.map(({ birthYear, deathYear, ...p }: any) => ({ ...p, deceased: p.deceased || undefined })), links: g.links }), []) }
     if (off) throw new Error(`${f.name} is not a GEDCOM file.`)
     const base = { id: ++made, name: f.name }
     if (f.type === 'application/pdf') { const data = await base64(f); setFiles(x => [...x, { ...base, type: f.type, send: f.type, data, url: URL.createObjectURL(f) }]) }
