@@ -22,7 +22,7 @@ cat > $FN/.vc-config.json <<J
 { "runtime": "nodejs22.x", "handler": "index.mjs", "launcherType": "Nodejs", "shouldAddHelpers": false, "supportsResponseStreaming": true, "maxDuration": 300, "regions": ["iad1"], "environment": { "DATA_DIR": "/var/task/data" } }
 J
 cat > $OUT/config.json <<J
-{ "version": 3, "routes": [
+{ "version": 3, "crons": [{ "path": "/api/upkeep/run", "schedule": "20 4 * * *" }], "routes": [
   { "src": "/assets/(.*)", "headers": { "cache-control": "public, max-age=31536000, immutable" }, "continue": true },
   { "src": "/(.*)", "headers": { "x-content-type-options": "nosniff", "referrer-policy": "strict-origin-when-cross-origin", "x-frame-options": "DENY" }, "continue": true },
   { "src": "/api/(.*)", "dest": "/api" },

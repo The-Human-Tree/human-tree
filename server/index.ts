@@ -9,25 +9,29 @@ import { candidates } from './match.ts'
 import { parseGedcom } from '../shared/gedcom.ts'
 import { MAX_OUTPUT, MODEL, readDocuments, ready, type Used } from './read.ts'
 import { cost, left, reserve, settle } from './budget.ts'
-import { catchUp, touched } from './sync.ts'
+import { catchUp, startAfter, touched } from './sync.ts'
 import { mayBeLiving, type Draft } from '../shared/tree.ts'
 import { Readable } from 'node:stream'
 import { Worker } from 'node:worker_threads'
-import { useCache } from './cache.ts'
+import { clear, useCache } from './cache.ts'
+import { waitUntil } from '@vercel/functions'
+import { AUTO, actor, flip, JOINING, look, on, round, setMeta, status } from './upkeep.ts'
+import { inWords, type Because } from './judge.ts'
+import { refresh } from './wikidata.ts'
 import { Nearby, type View } from './nearby.ts'
 import { allow, allowOne, paused, visitor, type Me } from './safety.ts'
 import { legs, phrase, type Sex } from '../shared/kinship.ts'
 import type { Start } from '../scripts/graph-file.ts'
 import type { Card, Rel, Tree, TreeNode } from '../shared/types.ts'
 
-if (!HOSTED) for (const f of ['trees', 'safety']) await q(readFileSync(new URL(`../db/${f}.sql`, import.meta.url), 'utf8')) // safe to repeat
+if (!HOSTED) for (const f of ['trees', 'safety', 'upkeep']) await q(readFileSync(new URL(`../db/${f}.sql`, import.meta.url), 'utf8')) // safe to repeat
 export const app = Fastify({ bodyLimit: 40 << 20 })
 /** Online, the graph starts from a file made with the database, then takes in every change recorded since. */
-let g!: Graph; if (!HOSTED) { g = await Graph.load(); g.joinEdited() }
+let g!: Graph; if (!HOSTED) { startAfter(Number((await one('select coalesce(max(id),0) n from revision'))!.n)); g = await Graph.load(); g.joinEdited() }
 const opened = HOSTED ? new Promise<void>((ok, no) => { const t = Date.now(), w = new Worker(new URL('./open-graph.mjs', import.meta.url), { workerData: DATA + '/graph.bin' }); w.once('message', f => { g = Graph.from(f); console.log(`graph ready in ${Date.now() - t} ms`); ok() }); w.once('error', no) }) : Promise.resolve()
 opened.catch(e => { console.error(e); process.exit(1) })
 /** These read only the database, so they never wait for the graph. */
-const EARLY = new Set(['search', 'cards', 'me', 'contributor', 'read', 'changes', 'trees', 'warm', 'flagged', 'person/:id/history', 'requests', 'admin', 'admin/contributors', 'admin/requests'].map(x => '/api/' + x))
+const EARLY = new Set(['search', 'cards', 'me', 'contributor', 'read', 'changes', 'trees', 'warm', 'flagged', 'person/:id/history', 'requests', 'admin', 'admin/contributors', 'admin/requests', 'admin/upkeep', 'upkeep/run'].map(x => '/api/' + x))
 /** These answer at once with the family alone, marked `partial`, and in full once the graph is open. */
 const SOON = new Set(['/api/person/:id', '/api/tree/:id'])
 app.addContentTypeParser('text/plain', { parseAs: 'string' }, (_r, b, d) => d(null, b))
@@ -56,7 +60,7 @@ const real = async (id: number) => { for (let i = 0; i < 9; i++) { const r = awa
 // ---------- reading ----------
 let stats: any = null, statsAt = 0
 /** Online, the totals of the original data come from a file, so that only what has changed since is counted. */
-const start = HOSTED ? JSON.parse(readFileSync(DATA + '/start.json', 'utf8')) as Start : null
+const start = HOSTED ? JSON.parse(readFileSync(DATA + '/start.json', 'utf8')) as Start : null; if (start?.lastRevision) startAfter(start.lastRevision)
 /** Entries from the original data that were hidden since. The homepage diagram, whose names are part of the site, leaves them out. */
 const gone = async () => (await q(`select id from person where withheld and id in (select x::int from revision, jsonb_array_elements_text(before->'people') x where action='hide')`)).map(x => x.id as number)
 const count = async () => {
@@ -156,12 +160,15 @@ app.get('/api/islands', async (r: any) => { // well-known people nobody has conn
   const x = start ? await q(`select ${COLS} from person where id=any($1) and not hidden and merged_into is null order by fame desc, id`, [start.islands]) : await q(`select ${COLS} from person where fame>=90 and component<>1 and not hidden and merged_into is null order by fame desc, id limit 200`)
   return x.filter(p => g.component(p.id) !== 1).slice(0, +(r.query.limit ?? 12)).map(p => ({ ...card(p), familySize: 0 }))
 })
+/** What the automatic check made of a record that it left to people. */
+const opinion = (f?: { verdict: string; because: Because[] | null }) => (f?.because?.length ? `${({ same: 'Probably the same person', different: 'Probably different people', dates: 'Probably a wrong date', wrong: 'Probably not the parent' } as Record<string, string>)[f.verdict] ?? 'Not settled'}: ${inWords(f.because)}.` : null)
 app.get('/api/flagged', async (r: any) => {
   const most = Math.min(+(r.query.limit ?? 20), 100)
   let ls = start ? await q(`select id, a, b, reason, source from link where id=any($1) and status='disputed' order by array_position($1, id) limit $2`, [start.disputed, most]) : []
   // sorting every disputed link takes seconds, so online the first few thousand are ranked in advance
   if (ls.length < most) ls = await q(`select l.id, l.a, l.b, l.reason, l.source from link l join person p on p.id=l.a join person c on c.id=l.b where l.status='disputed' order by p.fame+c.fame desc, l.id limit $1`, [most])
-  const m = await rows(ls.flatMap(l => [l.a, l.b])); return ls.map(l => ({ id: l.id, reason: l.reason, parent: card(m.get(l.a)), child: card(m.get(l.b)) }))
+  const m = await rows(ls.flatMap(l => [l.a, l.b])), f = new Map((await q(`select target,verdict,because from finding where kind='link' and target=any($1)`, [ls.map(l => l.id)])).map(x => [Number(x.target), x]))
+  return ls.map(l => ({ id: l.id, reason: l.reason, note: opinion(f.get(Number(l.id))), parent: card(m.get(l.a)), child: card(m.get(l.b)) }))
 })
 
 // ---------- contributing ----------
@@ -171,6 +178,12 @@ app.post('/api/contributor', async (r: any) => {
   const token = randomBytes(18).toString('base64url'); await q('insert into contributor(name,token) values($1,$2)', [name, token]); return { token, name }
 })
 app.patch('/api/contributor', async (r: any) => { const me = await holder(r), name = String(r.body?.name ?? '').trim().slice(0, 60); if (!name) throw fail(400, 'A contributor name is required'); await q('update contributor set name=$1 where id=$2', [name, me.id]); return { name } })
+/** Checks a change once the person who made it has been answered. Nobody waits for it, and nothing they sent is lost if it fails. */
+function check(revision: number | null | undefined) {
+  if (!revision) return
+  const work = (async () => { try { if (await on() && await look(revision)) { stats = null; if (HOSTED) await clear(); else await catchUp(g) } } catch (e) { console.error('not checked:', revision, (e as Error).message) } })()
+  if (HOSTED) waitUntil(work)
+}
 type In = { key: string; existing?: number; name?: string; sex?: string; birthDate?: string | null; deathDate?: string | null; birthPlace?: string | null; deathPlace?: string | null; occupation?: string | null; description?: string | null; deceased?: boolean; self?: boolean; hide?: boolean }
 const clean = (s: unknown, n = 200) => { const t = String(s ?? '').trim().slice(0, n); return t || null }
 export const cleanDate = (s: unknown) => { const r = readDate(clean(s, 40)); if (r.error) throw fail(400, r.error); if (r.choices) throw fail(400, `"${s}" could be ${r.choices.join(' or ')}. Enter the month as a word.`); return r.value ?? null }
@@ -192,7 +205,7 @@ async function addFamily(me: Me, ip: string, people: In[], links: { type: 'P' | 
   if (!people.length || people.length > 20_000) throw fail(400, people.length ? 'The limit is 20,000 people per import. Larger files must be divided.' : 'No people were entered')
   // a family has about three links for each person, and any beyond that count as people
   const fresh = people.filter(p => !p.existing).length, size = fresh + Math.max(0, links.length - 3 * people.length)
-  const db = await pool.connect(); const ids = new Map<string, number>(), made: Awaited<ReturnType<typeof insertPerson>>[] = [], linked: any[] = []; let skipped = 0
+  const db = await pool.connect(); const ids = new Map<string, number>(), made: Awaited<ReturnType<typeof insertPerson>>[] = [], linked: any[] = []; let skipped = 0, saved = 0
   try {
     await db.query('begin'); await allow(db, me, ip, size)
     for (const p of people) { if (p.existing) ids.set(p.key, await real(num(p.existing))); else { const x = await insertPerson(db, p, me.id); made.push(x); ids.set(p.key, x.id); if (p.self) await db.query('update contributor set me_person=$1 where id=$2', [x.id, me.id]) } }
@@ -205,11 +218,11 @@ async function addFamily(me: Me, ip: string, people: In[], links: { type: 'P' | 
     const nm = made.length === 1 ? made[0].name : `${made.length} people`
     const visible = made.length === 1 && made[0].hidden ? 'a private person' : nm
     const target = made.find(m => !m.hidden)?.id ?? made[0]?.id ?? null
-    if (made.length || linked.length) { const v = await db.query(`insert into revision(person_id,contributor_id,action,summary,after) values($1,$2,'add',$3,$4) returning id`, [target, me.id, made.length ? `Added ${visible}` : `Linked ${linked.length} ${linked.length === 1 ? 'relative' : 'relatives'}`, JSON.stringify({ people: made.map(m => m.id), links: linked.map(l => l.id), pairs: linked.map(l => [l.type, l.a, l.b]) })]); if (tree) await db.query('update tree set revision_id=$1, updated_at=now() where id=$2', [v.rows[0].id, tree]) }
+    if (made.length || linked.length) { const v = await db.query(`insert into revision(person_id,contributor_id,action,summary,after) values($1,$2,'add',$3,$4) returning id`, [target, me.id, made.length ? `Added ${visible}` : `Linked ${linked.length} ${linked.length === 1 ? 'relative' : 'relatives'}`, JSON.stringify({ people: made.map(m => m.id), links: linked.map(l => l.id), pairs: linked.map(l => [l.type, l.a, l.b]) })]); saved = Number(v.rows[0].id); if (tree) await db.query('update tree set revision_id=$1, updated_at=now() where id=$2', [v.rows[0].id, tree]) }
     await db.query('commit')
   } catch (e) { await db.query('rollback'); throw e } finally { db.release() }
   for (const m of made) g.addPerson(m.id, { est: m.est, hidden: m.hidden }); for (const l of linked) g.addLink(l.type, l.a, l.b)
-  stats = null
+  stats = null; check(saved)
   return { ids: Object.fromEntries(ids), added: made.length, linked: linked.length, skipped }
 }
 app.post('/api/candidates', async (r: any) => { const me = await who(r); return candidates({ ...r.body, name: String(r.body?.name ?? '').slice(0, 160), birthYear: yearOf(r.body?.birthDate), deathYear: yearOf(r.body?.deathDate) }, me?.id ?? null) })
@@ -285,16 +298,16 @@ app.patch('/api/person/:id', async (r: any) => {
   const keys = Object.keys(after); if (!keys.length) return { changed: 0 }
   const by = yearOf(after.birth_date ?? row.birth_date), dy = yearOf(after.death_date ?? row.death_date); if (by != null && dy != null && dy < by) throw fail(400, 'The death date is before the birth date')
   await allowOne(me, address(r)); await applyEdit(id, after)
-  const note = clean(r.body.note, 200); await q(`insert into revision(person_id,contributor_id,action,summary,before,after) values($1,$2,'edit',$3,$4,$5)`, [id, me.id, `Changed ${keys.map(k => LABEL[k]).join(', ')}${note ? `: ${note}` : ''}`, before, after])
-  return { changed: keys.length }
+  const note = clean(r.body.note, 200), saved = await one(`insert into revision(person_id,contributor_id,action,summary,before,after) values($1,$2,'edit',$3,$4,$5) returning id`, [id, me.id, `Changed ${keys.map(k => LABEL[k]).join(', ')}${note ? `: ${note}` : ''}`, before, after])
+  check(Number(saved!.id)); return { changed: keys.length }
 })
 /** Shown in place of a summary that would name someone whose details are hidden. */
-const VEILED: Record<string, string> = { add: 'Added a private person', edit: 'Changed the details of a private person', merge: 'Merged two records of a private person', reject: 'Marked two records as different people', flag: 'Reviewed a disputed parent', revert: 'Reverted a change', restore: 'Restored a change' }
-async function changes(person?: number) {
-  const x = await q(`select r.id, r.action, r.summary, r.reverted, r.created_at at, c.name who, c.blocked_at, p.id pid, p.name pname, p.hidden from revision r left join contributor c on c.id=r.contributor_id left join person p on p.id=r.person_id where r.action<>'hide' ${person ? 'and r.person_id=$1' : ''} order by r.id desc limit 60`, person ? [person] : [])
+const VEILED: Record<string, string> = { add: 'Added a private person', edit: 'Changed the details of a private person', merge: 'Merged two records of a private person', reject: 'Marked two records as different people', flag: 'Reviewed a disputed parent', revert: 'Reverted a change', restore: 'Restored a change', doubt: 'Set aside a parent', repair: 'Removed a date that belongs to someone else' }
+async function changes(person?: number, auto = false) {
+  const x = await q(`select r.id, r.action, r.summary, r.reverted, r.created_at at, c.name who, c.blocked_at, p.id pid, p.name pname, p.hidden from revision r left join contributor c on c.id=r.contributor_id left join person p on p.id=r.person_id where r.action<>'hide' ${person ? 'and r.person_id=$1' : `and ${auto ? '' : 'not '}coalesce(r.contributor_id in ${AUTO}, false)`} order by r.id desc limit 60`, person ? [person] : [])
   return x.map(r => ({ id: Number(r.id), action: r.action, summary: r.hidden ? VEILED[r.action] ?? 'Changed a private person' : r.summary, reverted: r.reverted, at: r.at, who: r.blocked_at ? 'Blocked contributor' : r.who || 'Unknown contributor', person: r.pid ? { id: r.pid, name: r.hidden ? 'Private person' : r.pname } : null, canRevert: !r.reverted && !['revert', 'restore'].includes(r.action) }))
 }
-app.get('/api/changes', async () => changes())
+app.get('/api/changes', async (r: any) => changes(undefined, r.query.by === 'auto'))
 
 type Moved = { id: number; type: 'P' | 'S' | 'B'; a: number; b: number; na: number; nb: number }
 async function merge(keep: number, drop: number): Promise<Moved[]> {
@@ -303,8 +316,8 @@ async function merge(keep: number, drop: number): Promise<Moved[]> {
   await q('update person set merged_into=$1 where id=$2', [keep, drop]); return moved
 }
 app.get('/api/matches', async (r: any) => {
-  const me = await who(r), ms = await q(`select m.* from match m join person a on a.id=m.a join person b on b.id=m.b where m.status='open' ${r.query.person ? 'and (m.a=$2 or m.b=$2)' : 'and $2::int is null'} order by m.score desc, least(a.fame,40) desc, m.id limit $1`, [Math.min(+(r.query.limit ?? 8), 30), r.query.person ? num(r.query.person) : null])
-  return Promise.all(ms.map(async m => ({ id: m.id, score: m.score, joins: g.component(m.a) === g.component(m.b) ? null : [g.familySize(m.a), g.familySize(m.b)], status: m.status, a: await person(m.a, me?.id ?? null, false), b: await person(m.b, me?.id ?? null, false) })))
+  const me = await who(r), ms = await q(`select m.*, f.verdict, f.because from match m join person a on a.id=m.a join person b on b.id=m.b left join finding f on f.kind='match' and f.target=m.id where m.status='open' ${r.query.person ? 'and (m.a=$2 or m.b=$2)' : 'and $2::int is null'} order by m.score desc, least(a.fame,40) desc, m.id limit $1`, [Math.min(+(r.query.limit ?? 8), 30), r.query.person ? num(r.query.person) : null])
+  return Promise.all(ms.map(async m => ({ id: m.id, score: m.score, joins: g.component(m.a) === g.component(m.b) ? null : [g.familySize(m.a), g.familySize(m.b)], status: m.status, note: opinion(m), a: await person(m.a, me?.id ?? null, false), b: await person(m.b, me?.id ?? null, false) })))
 })
 app.post('/api/matches/:id', async (r: any) => {
   const me = await need(r), m = await one(`select * from match where id=$1 and status='open'`, [Number(r.params.id) || 0]); if (!m) throw fail(409, 'This item has already been reviewed'); await allowOne(me, address(r))
@@ -320,20 +333,32 @@ app.post('/api/flagged/:id', async (r: any) => {
 })
 app.post('/api/revert/:id', async (r: any) => { const me = await need(r); await allowOne(me, address(r)); return revert(Number(r.params.id) || 0, me, me.role === 'admin') })
 /** Undoes one change. With `force`, which only administrators have, added people are removed whoever added them, along with anything since attached to them. */
-async function revert(id: number, me: { id: number }, force = false) {
+async function revert(id: number, me: { id: number }, force = false): Promise<{ ok: boolean }> {
+  if ((await one('select action from revision where id=$1', [id]))?.action !== 'add') return undo(id, me, force)
+  const db = await pool.connect() // upkeep must not merge these people while they are being removed
+  try {
+    await db.query(`begin; set local lock_timeout='8s'`); await db.query('select pg_advisory_xact_lock($1)', [JOINING]).catch(() => { throw fail(503, 'The server is busy. Please try again in a moment.') })
+    return await undo(id, me, force)
+  } finally { await db.query('rollback').catch(() => {}); db.release() }
+}
+async function undo(id: number, me: { id: number }, force: boolean) {
   const v = await one('select * from revision where id=$1 and not reverted', [id]); if (!v) throw fail(409, 'This change has already been reverted')
   const t = touched(v)
   if (v.action === 'edit') {
     let back = v.before
     if (force) { const now = await one(`select ${COLS} from person where id=$1`, [v.person_id]); back = Object.fromEntries(Object.entries(v.before).filter(([k]) => now?.[k] === v.after[k])) } // a later correction by someone else is kept
     if (Object.keys(back).length) await applyEdit(v.person_id, back)
-  } else if (v.action === 'merge') { const b = v.before; for (const l of b.moved as Moved[]) { const kept = await q('update link set a=$1,b=$2 where id=$3 returning id', [l.a, l.b, l.id]); g.removeLink(l.type, l.na, l.nb); if (kept.length) g.addLink(l.type, l.a, l.b) } await q('update person set merged_into=null where id=$1', [b.drop]); await q(`update match set status='open' where id=$1`, [b.match]) }
+  } else if (v.action === 'merge') { const b = v.before; for (const l of b.moved as Moved[]) { const kept = await q('update link set a=$1,b=$2 where id=$3 returning id', [l.a, l.b, l.id]); g.removeLink(l.type, l.na, l.nb); if (kept.length) g.addLink(l.type, l.a, l.b) } await q('update person set merged_into=null where id=$1', [b.drop]); await q(`update match set status='open' where id=$1`, [b.match]); await catchUpWith(t) }
   else if (v.action === 'reject') await q(`update match set status='open' where id=$1`, [v.before.match])
   else if (v.action === 'flag') { const l = v.before.link; if (v.before.ok) { await q(`update link set status='disputed' where id=$1`, [l.id]); g.removeLink(l.type, l.a, l.b) } else await q('insert into link(type,a,b,source,status,reason) values($1,$2,$3,$4,$5,$6)', [l.type, l.a, l.b, l.source, 'disputed', l.reason]) }
+  else if (v.action === 'doubt' || v.action === 'repair') { await flip(v, true); await catchUpWith(t) }
   else if (v.action === 'add') {
-    const people: number[] = v.after.people
-    if (v.contributor_id !== me.id && !force) throw fail(403, 'Only the contributor who added these people, or an administrator, can remove them')
+    const people: number[] = v.after.people, programs = people.length ? [await actor('Automatic checks'), await actor('AI checks')] : []
+    // relatives linked by upkeep are nobody's own family, so anyone may take them out
+    if (v.contributor_id !== me.id && !force && people.length) throw fail(403, 'Only the contributor who added these people, or an administrator, can remove them')
     if (!force) {
+      // a merge that a program made must not stop people from taking back their own family
+      for (const m of await q(`select id from revision where action='merge' and not reverted and contributor_id=any($2) and (person_id=any($1) or (before->>'drop')::int=any($1)) order by id desc`, [people, programs])) await revert(Number(m.id), me)
       const later = await one('select 1 x from link where (a=any($1) or b=any($1)) and not id=any($2) union all select 1 from person where merged_into=any($1) or (id=any($1) and merged_into is not null) limit 1', [people, v.after.links]); if (later) throw fail(409, 'These people cannot be removed because other relatives or records have since been joined to them')
     } else for (const m of await q(`select id from revision where action='merge' and not reverted and (person_id=any($1) or (before->>'drop')::int=any($1)) order by id desc`, [people])) await revert(Number(m.id), me, true)
     for (const l of await q('delete from link where id=any($1) or a=any($2) or b=any($2) returning type,a,b', [v.after.links, people])) { g.removeLink(l.type, l.a, l.b); t.pairs.push([l.type, l.a, l.b]) }
@@ -341,12 +366,18 @@ async function revert(id: number, me: { id: number }, force = false) {
   } else throw fail(400, 'This change cannot be reverted')
   await q('update revision set reverted=true where id=$1', [v.id]); await q(`insert into revision(person_id,contributor_id,action,summary,before) values($1,$2,'revert',$3,$4)`, [v.action === 'add' ? null : v.person_id, me.id, `Reverted: ${v.summary}`, { ...t, of: Number(v.id) }]); stats = null; return { ok: true }
 }
+/** Brings the graph in line with the database for a few people and links. */
+async function catchUpWith(t: ReturnType<typeof touched>) {
+  for (const p of await q('select id,est_year,hidden from person where id=any($1)', [t.people])) { g.est[p.id] = p.est_year ?? g.est[p.id]; g.hidden[p.id] = p.hidden ? 1 : 0 }
+  for (const [type, a, b] of t.pairs) if ((await q(`select 1 from link where type=$1 and a=$2 and b=$3 and status<>'disputed' limit 1`, [type, a, b])).length) g.addLink(type, a, b); else g.removeLink(type, a, b)
+}
 /** Makes a change again after someone reverted it. */
 async function restore(id: number, me: { id: number }) {
   const r = await one(`select * from revision where id=$1 and action='revert' and not reverted`, [id]), v = r?.before?.of && await one('select * from revision where id=$1 and reverted', [r.before.of]); if (!v) throw fail(409, 'This change cannot be restored')
   if (v.action === 'edit') await applyEdit(v.person_id, v.after)
   else if (v.action === 'merge') { const drop = v.before.drop, x = await one('select merged_into m from person where id=$1', [drop]); if (!x || x.m) throw fail(409, 'These records cannot be merged again'); v.before = { ...v.before, moved: await merge(v.person_id, drop) }; await q('update revision set before=$2 where id=$1', [v.id, v.before]); await q(`update match set status='accepted' where id=$1`, [v.before.match]) }
   else if (v.action === 'reject') await q(`update match set status='rejected' where id=$1`, [v.before.match])
+  else if (v.action === 'doubt' || v.action === 'repair') { await flip(v, false); await catchUpWith(touched(v)) }
   else if (v.action === 'flag') { const l = v.before.link; if (v.before.ok) { await q(`update link set status='confirmed' where id=$1`, [l.id]); g.addLink(l.type, l.a, l.b) } else await q(`delete from link where type=$1 and a=$2 and b=$3 and status='disputed'`, [l.type, l.a, l.b]) }
   else throw fail(409, 'People who were removed cannot be restored here')
   await q('update revision set reverted=(id=$2) where id=any($1)', [[v.id, r.id], r.id]); await q(`insert into revision(person_id,contributor_id,action,summary,before) values($1,$2,'restore',$3,$4)`, [v.person_id, me.id, `Restored: ${v.summary}`, touched(v)]); stats = null
@@ -385,6 +416,10 @@ app.post('/api/admin/contributors/:id/undo', async (r: any) => {
   return { undone, left }
 })
 app.post('/api/admin/pause', async (r: any) => { await boss(r); await q(`insert into meta(key,value) values('paused',$1) on conflict(key) do update set value=excluded.value`, [JSON.stringify(r.body?.on === true)]); return { ok: true } })
+app.get('/api/admin/upkeep', async (r: any) => { await boss(r); return status() })
+app.post('/api/admin/upkeep', async (r: any) => { await boss(r); await setMeta('upkeep', r.body?.on === true); return { ok: true } })
+/** The daily round, started by the host's timer. It needs no secret: it runs at most once in 20 hours whoever asks, and does only what it would have done anyway. */
+app.get('/api/upkeep/run', async () => { const x = await round(HOSTED ? 200_000 : 60_000, refresh); if ('looked' in x) { stats = null; if (HOSTED) await clear(); else await catchUp(g) } return { ran: 'looked' in x } })
 app.get('/api/admin/requests', async (r: any) => { await boss(r); return q(`select r.id, r.kind, r.relation, r.message, r.email, r.status, r.created_at at, r.contributor_id contributor, c.name who, c.role, p.id person, p.name, p.withheld from request r left join contributor c on c.id=r.contributor_id left join person p on p.id=r.person_id order by (r.status='open') desc, r.id desc limit 200`) })
 app.post('/api/admin/requests/:id', async (r: any) => { const me = await boss(r), s = r.body?.status; if (!['open', 'done', 'declined'].includes(s)) throw fail(400, 'Select a status'); await q(`update request set status=$2, handled_by=$3, handled_at=now(), email=case when $2='open' then email end where id=$1`, [Number(r.params.id) || 0, s, me.id]); return { ok: true } })
 /** Hides an entry, shows it again, or erases its details for good. Records merged into it are treated the same way. */

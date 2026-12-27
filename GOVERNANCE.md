@@ -30,6 +30,27 @@ Bigger ones start as an issue marked "Proposal": anything that changes what's pu
 
 Emergencies, such as harmful content or a security hole, are fixed first and explained afterward.
 
+## What programs decide
+
+Programs look after much of the tree, because it is too large for people to check alone. Some follow fixed rules. Others ask an AI model.
+
+**On their own, they may:**
+
+- merge two records when the full name and exact birth date agree, something else does too, and nothing speaks against it;
+- merge relatives of those records who have the same name, when their dates don't conflict;
+- mark two records as different people when their dates rule it out;
+- set aside a parent when the dates are impossible, and undo an edit that made them impossible;
+- remove a date that belongs to someone else, and put back the relatives it had shut out;
+- take newer dates and relationships from Wikidata, but never over a change made by a contributor.
+
+**An AI model** is asked only when the rules can't tell. It sees the public records in question, chooses from fixed answers, and can do nothing else. Its answers are suggestions until it has been tested on at least 100 cases with known answers and was wrong in at most 1 of 100. A different model, or different instructions, must pass again. After that it may merge records, remove a wrong date and undo vandalism, except where a merge would join two large families.
+
+**They may never** delete a person, show anyone who may be living, see or change a private tree, or block a contributor.
+
+**You can always overrule them.** Everything they do is listed under Automatic in [Recent changes](https://thehumantree.org/changes), with the reason, and anyone can revert it. A merge that a contributor reverted is not made again. If an edit of yours was undone, make it again, and people will look at it instead. If a program keeps getting something wrong, [open an issue](https://github.com/The-Human-Tree/human-tree/issues/new/choose) or use the [contact page](https://thehumantree.org/contact).
+
+The steward introduced this in December 2026, when the project had one maintainer. Giving programs more to decide is a bigger change, and needs a proposal.
+
 ## Money
 
 The project makes none. If it ever accepts donations, what comes in and what it's spent on will be public, and giving money won't buy a say in decisions.

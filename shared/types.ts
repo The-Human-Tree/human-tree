@@ -19,5 +19,5 @@ export type PathResult = {
 export type TreeNode = Card & { gen: number; reach: number; angle: number; more: { up: number; down: number; spouse: number } }
 export type Tree = { /** Sent while the server is still starting. The full answer follows. */ partial?: true; root: number; nodes: TreeNode[]; parents: [number, number, string][]; spouses: [number, number, string][] }
 export type Change = { id: number; person: { id: number; name: string } | null; who: string; action: string; summary: string; at: string; reverted: boolean; canRevert: boolean }
-export type MatchItem = { id: number; score: number; joins: [number, number] | null; a: Person; b: Person; status: string }
+export type MatchItem = { id: number; score: number; joins: [number, number] | null; a: Person; b: Person; status: string; /** What the automatic check made of it. */ note?: string | null }
 export type Stats = { people: number; links: number; largest: number; families: number; flagged: number; openMatches: number; sources: { source: string; n: number }[]; edits: number; /** Entries hidden since the site was built. */ gone?: number[] }

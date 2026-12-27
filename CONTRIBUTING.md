@@ -8,7 +8,7 @@ Do this on [thehumantree.org](https://thehumantree.org), not here:
 
 - **[Add your family](https://thehumantree.org/add)**, from a document, a family tree file or by hand. You choose whether it's private or public, and see what others will see before you publish.
 - **Correct a mistake** on the page of the person it's about.
-- **[Say whether two records are the same person](https://thehumantree.org/help).** [How records are judged](docs/evidence.md) helps you decide. Skipping is always fine.
+- **[Say whether two records are the same person](https://thehumantree.org/help).** [How records are judged](docs/evidence.md) helps you decide. Skipping is always fine. Programs settle the certain ones and may say what they make of the rest, but [you can overrule them](GOVERNANCE.md#what-programs-decide).
 
 ## Tell us what's missing
 

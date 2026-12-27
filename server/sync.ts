@@ -10,10 +10,13 @@ export function touched(v: any): Touched {
   if (v.action === 'add') return { people: a.people ?? [], pairs: a.pairs ?? [] }
   if (v.action === 'edit') return { people: v.person_id ? [v.person_id] : [], pairs: [] }
   if (v.action === 'merge') return { people: [], pairs: (b.moved ?? []).flatMap((l: any) => [[l.type, l.a, l.b], [l.type, l.na, l.nb]] as Pair[]) }
-  if (v.action === 'flag' && b.link) return { people: [], pairs: [[b.link.type, b.link.a, b.link.b]] }
+  if (v.action === 'repair') return { people: v.person_id ? [v.person_id] : [], pairs: (b.links ?? []).map((l: any) => [l.type, l.a, l.b] as Pair) }
+  if (['flag', 'doubt'].includes(v.action) && b.link) return { people: [], pairs: [[b.link.type, b.link.a, b.link.b]] }
   return { people: [], pairs: [] }
 }
 let last = 0, seen = new Set<number>(), going: Promise<boolean> | null = null
+/** The changes up to this one are in the file the graph was opened from. */
+export const startAfter = (n: number) => { last = Math.max(last, n) }
 /** Takes in changes made elsewhere. Repeating one is harmless. */
 export const catchUp = (g: Graph) => (going ??= run(g).finally(() => { going = null }))
 async function run(g: Graph) {

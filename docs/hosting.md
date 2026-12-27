@@ -47,9 +47,31 @@ The site counts visits with Vercel Web Analytics, which sets no cookies. `src/vi
 
 Document reading online needs `ANTHROPIC_API_KEY` in the Vercel project. Spending stops at `READING_BUDGET` dollars in total and `READING_BUDGET_PER_VISITOR` a day, both counted in the `reading` table.
 
+## Upkeep
+
+New entries and edits are checked just after they are saved. Once a day Vercel calls `/api/upkeep/run`, which goes through waiting duplicates, disputed links and the next few thousand entries from Wikidata. An administrator can turn all of it off under Upkeep at `/admin`.
+
+The rules cost nothing. The AI needs two settings in the Vercel project, and asks nothing without both:
+
+| Setting | |
+|---|---|
+| `ANTHROPIC_API_KEY` | The same key that reads documents |
+| `UPKEEP_BUDGET` | Dollars a month. It stops there until the next month |
+| `UPKEEP_MODEL`, `UPKEEP_LINK_MODEL` | Optional: other models for merges and edits, and for disputed links |
+
+Until it is tested, the AI only makes suggestions. The test runs on your computer against the clean copy, costs a few dollars and stops at `--limit`. Then copy the result, `upkeep_exam` in the `meta` table, to the online database:
+
+```bash
+DATABASE_URL=... node --env-file=.env --import tsx scripts/upkeep/exam.ts --ai --limit=6
+```
+
+Without `--ai` it measures the rules, which is free. On 27 December 2026 the rules were wrong in none of 93 merges with a known answer, so the true error is below about 3%. They mistook none of 5,179 healthy parents for a namesake.
+
+`scripts/upkeep/namesakes.ts` and `scripts/upkeep/pairs.ts` go through the whole tree at once, and are run after new records are loaded. Run them on the clean copy and online, then make `graph.bin` again with `LAST_REVISION` set to the last number in the online `revision` table.
+
 ## Database changes
 
-`db/trees.sql` and `db/safety.sql` are safe to repeat. The server runs them itself on your own computer. Online, run them by hand before deploying a version that needs them:
+`db/trees.sql`, `db/safety.sql` and `db/upkeep.sql` are safe to repeat. The server runs them itself on your own computer. Online, run them by hand before deploying a version that needs them:
 
 ```bash
 node --env-file=.env.online --import tsx scripts/migrate.ts

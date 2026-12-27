@@ -32,7 +32,7 @@ export class Graph {
     const g = new Graph()
     const t0 = Date.now()
     const { m } = (await one('select coalesce(max(id),0) m from person'))!
-    g.n = m; g.cap = m + SPARE
+    g.n = g.base = m; g.cap = m + SPARE
     g.est = new Int16Array(g.cap + 1).fill(NONE); g.fame = new Uint16Array(g.cap + 1)
     g.comp = new Int32Array(g.cap + 1); g.hidden = new Uint8Array(g.cap + 1); g.angle = new Float32Array(g.cap + 1)
     await copyInts('select id, est_year, fame, component, hidden::int from person', 5, r => {

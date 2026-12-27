@@ -7,7 +7,7 @@ type Ask = { id: number; kind: 'remove' | 'report' | 'large'; relation: string |
 type Sure = { title: string; text: string; go: string; run: () => Promise<unknown> }
 const KIND = { remove: 'Removal', report: 'Report', large: 'Large family' }, REL: Record<string, string> = { self: 'the person', family: 'a relative', other: 'someone else' }
 export default function Admin() {
-  useTitle('Administration'); const { data: a, error } = useApi<{ id: number | null; admin: boolean; paused?: boolean; open?: number }>('/admin'), [tab, setTab] = useState<'requests' | 'people'>('requests'), [sure, setSure] = useState<Sure | null>(null), [note, setNote] = useState(''), [busy, setBusy] = useState(false), { ask, dialog } = useSigned()
+  useTitle('Administration'); const { data: a, error } = useApi<{ id: number | null; admin: boolean; paused?: boolean; open?: number }>('/admin'), [tab, setTab] = useState<'requests' | 'people' | 'upkeep'>('requests'), [sure, setSure] = useState<Sure | null>(null), [note, setNote] = useState(''), [busy, setBusy] = useState(false), { ask, dialog } = useSigned()
   const { data: asks } = useApi<Ask[]>(a?.admin ? '/admin/requests' : null), { data: people } = useApi<Who[]>(a?.admin ? '/admin/contributors' : null)
   const act = async (f: () => Promise<unknown>) => { setNote(''); setBusy(true); try { const r = await f() as any; if (r?.undone != null) setNote(`${plural(r.undone, 'change was', 'changes were')} undone${r.left ? `. ${plural(r.left, 'change')} could not be undone. Try again or check them individually` : ''}.`); await client.invalidateQueries() } catch (e) { setNote((e as Error).message) } setBusy(false); setSure(null) }
   const post = (p: string, body: object) => api(`/admin/${p}`, { method: 'POST', body })
@@ -16,7 +16,8 @@ export default function Admin() {
   if (!a.admin) return <div className="page narrow"><h1>Administration</h1><p className="intro">This page is for administrators.</p><p>{a.id ? <>The number of this contributor is <b>{a.id}</b>.</> : 'No contributor name has been set in this browser.'}</p>{!a.id && <button className="btn small quiet" onClick={() => ask(() => client.invalidateQueries())}>Set a name</button>}{dialog}</div>
   return <div className="page admin"><div className="head-row"><h1>Administration</h1><button className="btn small quiet" disabled={busy} onClick={() => setSure(a.paused ? { title: 'Resume public changes', text: 'Everyone will be able to change the public tree again.', go: 'Resume', run: () => post('pause', { on: false }) } : { title: 'Pause public changes', text: 'Nobody except administrators will be able to change the public tree. Private trees are not affected.', go: 'Pause', run: () => post('pause', { on: true }) })}>{a.paused ? 'Resume public changes' : 'Pause public changes'}</button></div>
     {a.paused && <p className="notice">Public changes are paused.</p>}{note && <p className="notice" role="status">{note}</p>}
-    <div className="seg" role="group" aria-label="List"><button aria-pressed={tab === 'requests'} onClick={() => setTab('requests')}>Requests<small>{n(a.open ?? 0)}</small></button><button aria-pressed={tab === 'people'} onClick={() => setTab('people')}>Contributors</button></div>
+    <div className="seg" role="group" aria-label="List"><button aria-pressed={tab === 'requests'} onClick={() => setTab('requests')}>Requests<small>{n(a.open ?? 0)}</small></button><button aria-pressed={tab === 'people'} onClick={() => setTab('people')}>Contributors</button><button aria-pressed={tab === 'upkeep'} onClick={() => setTab('upkeep')}>Upkeep</button></div>
+    {tab === 'upkeep' && <Upkeep busy={busy} act={act} />}
     {tab === 'requests' && (!asks ? <Wait><p className="hint">Loading…</p></Wait> : !asks.length ? <p className="hint">No requests have been received.</p> : <ul className="asks">{asks.map(r => <li key={r.id} className={r.status === 'open' ? '' : 'closed'}>
       <div className="head-row"><h2>{KIND[r.kind]}{r.person && <>: <Link to={`/person/${r.person}`}>{r.name}</Link></>}</h2><small>Number {r.id}, {ago(r.at)}{r.status !== 'open' && `, ${r.status}`}</small></div>
       <p className="said">{r.message}</p><p className="hint small">{[r.relation && `From ${REL[r.relation] ?? r.relation}`, r.contributor && `Contributor ${r.contributor}${r.who ? ` (${r.who})` : ''}`, r.email].filter(Boolean).join(' · ')}</p>
@@ -31,4 +32,15 @@ export default function Admin() {
         <button className="btn small quiet" disabled={busy} onClick={() => act(() => post(`contributors/${c.id}`, { blocked: !c.blocked }))}>{c.blocked ? 'Unblock' : 'Block'}</button><button className="link" disabled={busy} onClick={() => act(() => post(`contributors/${c.id}`, { role: c.role === 'trusted' ? 'new' : 'trusted' }))}>{c.role === 'trusted' ? 'Return to the normal limit' : 'Raise the limit'}</button></div>}</li>)}</ul></>)}
     {sure && <Modal title={sure.title} onClose={() => setSure(null)}><p>{sure.text}</p><div className="actions"><button className="btn" disabled={busy} onClick={() => act(sure.run)}>{busy ? 'Working…' : sure.go}</button><button className="link" onClick={() => setSure(null)}>Cancel</button></div></Modal>}
   </div>
+}
+type Status = { on: boolean; ready: boolean; limit: number; spent: number; may: Record<'match' | 'link' | 'edit', boolean>; last: { at: string; looked: number; merged: number; links: number; changed: number; wikidata: { seen: number; changed: number } | null } | null }
+/** What the programs that look after the tree are allowed to do, and what they have cost. */
+function Upkeep({ busy, act }: { busy: boolean; act: (f: () => Promise<unknown>) => void }) {
+  const { data: u, error } = useApi<Status>('/admin/upkeep'); if (error) return <Err e={error} />; if (!u) return <Wait><p className="hint">Loading…</p></Wait>
+  const KINDS = [['match', 'Merge duplicates'], ['link', 'Remove wrong dates'], ['edit', 'Undo vandalism']] as const
+  return <ul className="asks"><li><div className="head-row"><h2>Automatic checks</h2><small>{u.last ? `Last run ${ago(u.last.at)}` : 'Not run yet'}</small></div>
+    {u.last && <p>{plural(u.last.merged, 'duplicate')} merged, {plural(u.last.looked, 'new change')} checked, {n(u.last.wikidata?.seen ?? 0)} entries compared with Wikidata, {n(u.last.wikidata?.changed ?? 0)} updated</p>}
+    <div className="actions"><button className="btn small quiet" disabled={busy} onClick={() => act(() => api('/admin/upkeep', { method: 'POST', body: { on: !u.on } }))}>{u.on ? 'Turn off' : 'Turn on'}</button></div></li>
+    <li><div className="head-row"><h2>AI checks</h2><small>{u.ready ? `$${u.spent.toFixed(2)} of $${u.limit} spent this month` : 'Not set up'}</small></div>
+      <p>{u.ready ? KINDS.map(([k, l]) => `${l}: ${u.may[k] ? 'allowed' : 'suggestions only'}`).join(' · ') : 'An API key and a monthly limit are needed.'}</p></li></ul>
 }

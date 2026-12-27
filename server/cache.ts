@@ -8,7 +8,8 @@ const DAY = 86_400
 const SHARED = new Set(['stats', 'search', 'cards', 'by-ext', 'person/:id', 'person/:id/history', 'tree/:id', 'path', 'islands', 'flagged', 'matches', 'changes'].map(x => '/api/' + x))
 const CHANGES = new Set(['/api/family', '/api/person/:id', '/api/matches/:id', '/api/flagged/:id', '/api/revert/:id', '/api/trees/:id/publish', '/api/trees/:id/withdraw', '/api/admin/person/:id', '/api/admin/contributors/:id', '/api/admin/contributors/:id/undo'])
 const rest = (ms: number) => new Promise(f => setTimeout(f, ms))
-const clear = async () => { for (let i = 0; i < 3; i++) try { return await dangerouslyDeleteByTag('tree') } catch (e) { console.error('cache not cleared:', (e as Error).message); await rest(250 * (i + 1)) } }
+/** Drops every kept answer, after the public tree has changed. */
+export const clear = async () => { for (let i = 0; i < 3; i++) try { return await dangerouslyDeleteByTag('tree') } catch (e) { console.error('cache not cleared:', (e as Error).message); await rest(250 * (i + 1)) } }
 export const shared = (r: any) => r.method === 'GET' && !r.headers['x-contributor'] && !('me' in (r.query ?? {})) && SHARED.has(r.routeOptions?.url)
 export function useCache(app: FastifyInstance) {
   app.addHook('onSend', async (r: any, rep, body) => {

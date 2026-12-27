@@ -2,7 +2,7 @@
 import { createHash } from 'node:crypto'
 import { one, pool, q } from './db.ts'
 /** Dollars per million tokens: input and output, then the same for prompts above 100,000 tokens. An unlisted model is counted at the highest price. */
-const PRICES: Record<string, [number, number, number, number]> = { 'claude-haiku-5-5': [0.1, 0.5, 0.5, 2.5], 'claude-sonnet-5-6': [2, 10, 2, 10] }, DEAREST: [number, number, number, number] = [8, 40, 8, 40]
+const PRICES: Record<string, [number, number, number, number]> = { 'claude-haiku-5-5': [0.1, 0.5, 0.5, 2.5], 'claude-sonnet-5-6': [2, 10, 2, 10], 'claude-opus-5-6': [4, 20, 4, 20] }, DEAREST: [number, number, number, number] = [8, 40, 8, 40]
 export const cost = (model: string, input: number, output: number) => { const p = PRICES[model] ?? DEAREST, long = input > 100_000 ? 2 : 0; return (input * p[long] + output * p[long + 1]) / 1e6 }
 const amount = (v: string | undefined, or: number) => { const n = Number(v); return v?.trim() && Number.isFinite(n) && n >= 0 ? n : or }
 export const TOTAL = amount(process.env.READING_BUDGET, 100), EACH = amount(process.env.READING_BUDGET_PER_VISITOR, 1)

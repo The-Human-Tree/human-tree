@@ -34,5 +34,6 @@ jobs:
           for i in $(seq 60); do curl -sf localhost:5181/api/stats > /dev/null && break; sleep 1; done
       - run: node --import tsx tests/flow.ts
       - run: node --import tsx tests/safety.ts
+      - run: node --import tsx tests/upkeep.ts
       - if: failure()
         run: cat server.log
