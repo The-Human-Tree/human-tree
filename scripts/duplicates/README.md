@@ -2,7 +2,7 @@
 
 The same person can come from two sources, or twice from one source that didn't recognize them. `plan.py` finds them, and `apply.ts` joins their records.
 
-Two records are one person when the full name and the exact date of birth agree, and also the birthplace, the exact date of death or a parent. Nothing may speak against it: not the sex, the date of death or the name of a parent. The parents are joined too. If they can't be, because their names are spelled in another way for example, the pair is left alone, so that nobody ends up with two fathers.
+Two records are one person when the full name and the exact date of birth agree, and also the birthplace, the exact date of death or a parent. Nothing may speak against it: not the sex, the date of death or the name of a parent. The parents are joined too. If they can't be, because their names are too different for example, the pair is left alone, so that nobody ends up with two fathers.
 
 ```bash
 python scripts/duplicates/plan.py postgres://… round/dup
@@ -22,7 +22,7 @@ How often does this happen by chance? Looking for the same name and birthplace o
 
 ## Parents whose names are spelled in two ways
 
-With `--spelling`, `plan.py` also joins parents whose names are one name in two spellings, by the rules in `names.py`. The surname has to sound the same or differ by a letter or two, and a given name has to be shared or spelled alike. This has been tested but **not used on the live tree**, because [the rules for programs](../../GOVERNANCE.md) allow the same name only.
+With `--spelling`, `plan.py` also joins parents whose names are one name in two spellings, by the rules in `names.py`. The surname has to sound the same or differ by a letter or two, and a given name has to be shared or spelled alike. [The rules for programs](../../GOVERNANCE.md) allow this for relatives of two records that agree, not for the records themselves.
 
 The test compares children with the same name, born on the same day, with those born 12 to 69 days apart, who can't be one person:
 
@@ -33,4 +33,4 @@ The test compares children with the same name, born on the same day, with those 
 | One is another name, same birthplace | 1,783 | 2.3 |
 | One is another name, no birthplace in common | 484 | 24 |
 
-It would make 27,449 more merges: 11,274 people and 16,175 of their parents. Different first names, such as Josina and Clasina, stay apart.
+On 28 December 2026 it made 27,449 more merges: 11,274 people and 16,175 of their parents. Different first names, such as Josina and Clasina, stay apart. Each row's chance figure is the average for one shifted date.

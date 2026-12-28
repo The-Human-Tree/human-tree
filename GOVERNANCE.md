@@ -37,7 +37,7 @@ Programs look after much of the tree, because it is too large for people to chec
 **On their own, they may:**
 
 - merge two records when the full name and exact birth date agree, something else does too, and nothing speaks against it;
-- merge relatives of those records who have the same name, when their dates don't conflict;
+- merge relatives of those records who have the same name, or the same name in another spelling, when their dates don't conflict. Dirk Melgers and Dirk Melchers may be merged. Josina and Clasina may not, because those are two first names;
 - mark two records as different people when their dates rule it out;
 - set aside a parent when the dates are impossible, and undo an edit that made them impossible;
 - remove a date that belongs to someone else, and put back the relatives it had shut out;
@@ -49,7 +49,7 @@ Programs look after much of the tree, because it is too large for people to chec
 
 **You can always overrule them.** Everything they do is listed under Automatic in [Recent changes](https://thehumantree.org/changes), with the reason, and anyone can revert it. A merge that a contributor reverted is not made again. If an edit of yours was undone, make it again, and people will look at it instead. If a program keeps getting something wrong, [open an issue](https://github.com/The-Human-Tree/human-tree/issues/new/choose) or use the [contact page](https://thehumantree.org/contact).
 
-The steward introduced this in December 2026, when the project had one maintainer. Giving programs more to decide is a bigger change, and needs a proposal.
+The steward introduced this in December 2026, when the project had one maintainer, and added names in another spelling on 28 December 2026 after [a test](scripts/duplicates/README.md#parents-whose-names-are-spelled-in-two-ways). Neither waited 14 days as a proposal. Giving programs more to decide is a bigger change, and needs a proposal.
 
 ## Money
 
