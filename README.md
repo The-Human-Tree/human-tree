@@ -52,7 +52,7 @@ Photographs, PDF files and text are read by Claude. Everything else works withou
 
 ## Use the data
 
-The public tree can be read without a key or an account: through an [open API](https://thehumantree.org/developers), or in Claude, ChatGPT and other AI apps with the MCP server at `https://thehumantree.org/mcp`. [Use with AI](https://thehumantree.org/ai) has the steps and a prompt to copy.
+The whole public tree can be [downloaded](https://github.com/The-Human-Tree/human-tree/releases). It can also be read without a key or an account: through an [open API](https://thehumantree.org/developers), or in Claude, ChatGPT and other AI apps with the MCP server at `https://thehumantree.org/mcp`. [Use with AI](https://thehumantree.org/ai) has the steps and a prompt to copy.
 
 ## Find your way around
 

@@ -10,7 +10,7 @@ The code is under the [MIT License](LICENSE). The family tree itself isn't code,
 | People added by contributors | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) | Credit "Human Tree contributors", say what you changed, and share your version under the same license. |
 | Photographs from [Wikimedia Commons](https://commons.wikimedia.org) | Each has its own | Check the photograph's page on Wikimedia Commons. |
 
-Every person has a `source`, so you can tell which row applies. [Where the records come from](docs/data.md) describes each set. If you use records from more than one source together, treat the whole set as CC BY-SA 4.0.
+The whole public tree can be [downloaded](https://github.com/The-Human-Tree/human-tree/releases). Every person has a `source`, so you can tell which row applies. [Where the records come from](docs/data.md) describes each set. If you use records from more than one source together, treat the whole set as CC BY-SA 4.0.
 
 This covers any data files in this repository too, including samples and the names behind the homepage diagram in `src/ring` and `src/start`.
 

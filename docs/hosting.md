@@ -21,6 +21,10 @@ How it stays fast:
 
 The names in the homepage diagram are files in the site itself (`src/ring`). When an administrator hides someone, their name is left out at once. Make the diagram again and deploy from time to time, so that the name also leaves the file.
 
+## Publishing the download
+
+`node --env-file=.env.online --import tsx scripts/export.ts <folder>` writes the whole public tree, by the same rule as a visitor's request. It takes about two minutes next to the database, and much longer over the internet. Attach the four files to a new GitHub release named `data-<date>`, marked as the latest. Do this again after a large set of records is added. When someone is removed, publish a new release and delete the older files.
+
 ## Pages for search engines
 
 About 1,200 pages are finished ahead of time: family trees at `/family-trees`, relationships between two people at `/related`, and lists at `/lists`. They answer questions people type into search engines. They never touch the database, so crawlers cost nothing. The millions of ordinary pages at `/person` and `/connect` are closed to crawlers in `public/robots.txt`, because each visit would wake the database.

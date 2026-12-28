@@ -39,7 +39,7 @@ for await (const part of each(from => `select id, type, a, b, status, source, ci
 await links.end()
 // someone may have asked to be hidden while the files were written
 if ((await last()) !== before) { console.error('The tree changed while it was being read. Run this again before publishing.'); process.exitCode = 1 }
-const made = new Date().toISOString().slice(0, 10), sources = Object.entries(SOURCES).filter(([k]) => count.bySource[k]).map(([k, s]) => ({ id: k, name: s.name, about: s.about, license: s.license, licenseUrl: s.licenseUrl, url: s.url, records: s.record?.('{sourceId}'), people: count.bySource[k] }))
+const made = new Date().toISOString().slice(0, 10), sources = Object.entries(SOURCES).filter(([k]) => count.bySource[k]).map(([k, s]) => ({ id: k, name: s.name, about: s.about, license: s.license, licenseUrl: s.licenseUrl, url: s.url, records: s.record?.('{sourceId}').includes('{sourceId}') ? s.record('{sourceId}') : undefined, people: count.bySource[k] }))
 writeFileSync(`${out}/about.json`, JSON.stringify({ made, ...count, sources }, null, 2) + '\n')
 writeFileSync(`${out}/README.md`, readFileSync(new URL('./export.md', import.meta.url), 'utf8').replace('{made}', made).replace('{sources}', sources.map(s => `- **${s.name}** (\`${s.id}\`), ${s.people.toLocaleString('en')} people, [${s.license}](${s.licenseUrl}). ${s.about}. ${s.records ? `Original records: \`${s.records}\`` : `See ${s.url}`}`).join('\n')))
 console.log(count); await pool.end()

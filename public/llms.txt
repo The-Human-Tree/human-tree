@@ -62,6 +62,7 @@ Data from Wikidata is CC0. Dutch records from Open Archives, records from the Hi
 ## More
 
 - [Guide for people](https://thehumantree.org/ai)
+- [Download of the whole public tree](https://github.com/The-Human-Tree/human-tree/releases/latest), when many people are needed
 - [Guide for developers](https://thehumantree.org/developers)
 - [OpenAPI description](https://thehumantree.org/openapi.json)
 - [Source code](https://github.com/The-Human-Tree/human-tree)
