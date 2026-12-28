@@ -22,11 +22,13 @@ let from = new Int32Array(0), how = new Uint8Array(0)
 /** Notable people nearest to someone. The way there may pass through people whose details are hidden, but never ends at one. `blood`: only up to an ancestor and down again, so that everyone found shares one. */
 function around(g: Graph, id: number, blood: boolean, want: number, limit: number) {
   if (from.length <= g.n) { from = new Int32Array(g.n + 50_000); how = new Uint8Array(g.n + 50_000) }
-  const least = blood ? COUSIN : FAR, seen = [id], out: { ids: number[]; steps: number[] }[] = [], plain = !g.removed.size, FALLING = 8; from[id] = id; how[id] = 0
+  const least = blood ? COUSIN : FAR, seen = [id], out: { ids: number[]; steps: number[] }[] = [], FALLING = 8, edited = new Set<number>(g.extra.keys()); from[id] = id; how[id] = 0
+  // only people whose links were edited since the graph was made need the slower way
+  for (const x of g.removed) edited.add(Number(x.slice(0, x.indexOf(':'))))
   for (let i = 0, end = 1; i < seen.length && seen.length < limit && out.length < want; end = seen.length) {
     const hits: number[] = []
     const visit = (x: number, y: number, k: number) => { if (y >= from.length || from[y] || (blood && (k === SPOUSE || (how[x] & FALLING && k !== CHILD)))) return; from[y] = x; how[y] = k | (how[x] & FALLING || k !== PARENT ? FALLING : 0); seen.push(y); if (g.fame[y] >= least && !g.hidden[y]) hits.push(y) }
-    for (; i < end; i++) { const x = seen[i]; if (plain && !g.extra.has(x)) for (let j = g.off[x]; j < g.off[x + 1]; j++) visit(x, g.nbr[j], g.kind[j]); else for (const [y, k] of g.around(x)) visit(x, y, k) }
+    for (; i < end; i++) { const x = seen[i]; if (!edited.has(x)) for (let j = g.off[x]; j < g.off[x + 1]; j++) visit(x, g.nbr[j], g.kind[j]); else for (const [y, k] of g.around(x)) visit(x, y, k) }
     for (const h of hits.sort((a, b) => g.fame[b] - g.fame[a])) { const ids = [h], steps: number[] = []; for (let x = h; x !== id; x = from[x]) { ids.unshift(from[x]); steps.unshift(how[x] & 7) } out.push({ ids, steps }) }
   }
   for (const x of seen) from[x] = 0
@@ -35,7 +37,7 @@ function around(g: Graph, id: number, blood: boolean, want: number, limit: numbe
 async function relatives(g: Graph, starts: Start[], want: number): Promise<Finds['relatives']> {
   type Found = { s: Start; ids: number[]; steps: number[]; blood: boolean }
   const best = new Map<number, Found>(), size = (x: Found) => x.s.steps.length + x.steps.length
-  const look = (s: Start, blood: boolean) => { for (const w of [...(blood && g.fame[s.id] >= COUSIN && s.steps.length ? [{ ids: [s.id], steps: [] }] : []), ...around(g, s.id, blood, blood ? 150 : 60, blood ? 300_000 : 2_500_000)]) { const k = w.ids.at(-1)!, had = best.get(k), x = { s, blood, ...w }; if (!had || (had.blood === blood && size(x) < size(had))) best.set(k, x) } }
+  const look = (s: Start, blood: boolean) => { for (const w of [...(blood && g.fame[s.id] >= COUSIN && s.steps.length ? [{ ids: [s.id], steps: [] }] : []), ...around(g, s.id, blood, blood ? 150 : 30, blood ? 300_000 : 1_200_000)]) { const k = w.ids.at(-1)!, had = best.get(k), x = { s, blood, ...w }; if (!had || (had.blood === blood && size(x) < size(had))) best.set(k, x) } }
   for (const s of starts) look(s, true); if (best.size < 3 && starts[0]) look(starts[0], false)
   // blood relatives first, then nearness against fame: a famous name is worth a few more steps
   const rank = (x: Found) => (x.blood ? 0 : 1000) + size(x) - 2 * Math.log2(g.fame[x.ids.at(-1)!] / COUSIN)
