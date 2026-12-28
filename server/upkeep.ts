@@ -73,7 +73,7 @@ export async function flip(v: any, undo: boolean) {
   const keys = Object.keys(from).filter(k => String(now?.[k] ?? '') === String(seen[k] ?? '')) // a later correction is kept
   if (keys.length) await q(`update person set ${keys.map((k, i) => `${k}=$${i + 2}`).join(',')} where id=$1`, [v.person_id, ...keys.map(k => from[k])])
   await q(`update person set ${LIVES} where id=$1`, [v.person_id])
-  await q(undo ? `update link set status='disputed' where id=any($1)` : `update link set status=case when source='openarchives' then 'probable' else 'recorded' end where id=any($1) and status='disputed'`, [links.map((l: Link) => l.id)])
+  await q(undo ? `update link set status='disputed' where id=any($1)` : `update link set status=case when source in ('wikidata','community') then 'recorded' else 'probable' end where id=any($1) and status='disputed'`, [links.map((l: Link) => l.id)])
 }
 
 // ---------- when it may act ----------

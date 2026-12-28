@@ -19,3 +19,6 @@ create index if not exists upkeep_cost_at on upkeep_cost(at);
 create index if not exists person_known on person(fame desc, id) where fame>=5 and source='wikidata';
 -- Upkeep works under names of its own, so its changes can be told apart, reverted and paused. Nobody can sign in with these.
 insert into contributor(name,token) select n, 'disabled-'||gen_random_uuid() from unnest(array['Automatic checks','AI checks']) n where not exists (select 1 from contributor where name=n and token like 'disabled-%');
+
+-- The original record behind each family link, as the source names it. Safe to repeat.
+alter table link add column if not exists cite text;

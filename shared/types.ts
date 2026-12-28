@@ -4,7 +4,7 @@ export type Card = {
   image: string | null; description: string | null; private: boolean; mine?: boolean; /** Yours, and hidden from everyone else. */ masked?: boolean; source: string; living: boolean
 }
 export type Family = { parents: Rel[]; spouses: Rel[]; children: Rel[]; siblings: Rel[] }
-export type Rel = Card & { status: string; linkId?: number; linkSource?: string }
+export type Rel = Card & { status: string; linkId?: number; linkSource?: string; /** The original record of the relationship. */ linkCite?: string }
 export type Person = Card & {
   extId: string | null; birthPlace: string | null; deathPlace: string | null; occupation: string | null; wikiTitle: string | null; /** Where a contributor says the details come from. */ cite?: string | null; /** Records from other sources that were merged into this one. */ also?: { source: string; extId: string }[]
   partial?: true; angle: number; records: number; family: Family; familySize: number; component: number

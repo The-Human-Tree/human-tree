@@ -20,7 +20,7 @@ import Admin from './pages/Admin.tsx'
 import Landing from './landing/Landing.tsx'
 
 /** Names only the sources that this copy of the tree holds. */
-function Credit() { const { data: s } = useApi<Stats>('/stats'), dutch = s?.sources.some(x => x.source === 'openarchives'); return <p className="credit">Data from <a href="https://www.wikidata.org">Wikidata</a> (CC0){dutch && <> and <a href="https://www.openarchieven.nl">Open Archives</a> (CC BY-SA 4.0)</>}. Photographs from Wikimedia Commons.</p> }
+function Credit() { const { data: s } = useApi<Stats>('/stats'), dutch = s?.sources.some(x => x.source === 'openarchives'); return <p className="credit">Data from <a href="https://www.wikidata.org">Wikidata</a> (CC0){dutch && <>, <a href="https://www.openarchieven.nl">Open Archives</a> (CC BY-SA 4.0) and <Link to="/about#sources">other archives</Link></>}. Photographs from Wikimedia Commons.</p> }
 function Shell() {
   const loc = useLocation(), nav = useNavigate(), home = loc.pathname === '/', [menu, setMenu] = useState(false)
   const { data: me } = useApi<{ name: string; mePerson: number | null; added: number; trees: number } | null>('/me')

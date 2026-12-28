@@ -619,6 +619,10 @@
           "linkSource": {
             "type": "string",
             "description": "On a relative: the source of the relationship"
+          },
+          "linkCitation": {
+            "type": "string",
+            "description": "On a relative: the original record of the relationship, where it is known"
           }
         }
       },

@@ -108,8 +108,8 @@ async function person(id: number, me: number | null, full = true) {
   const { par, sp, ch, sib } = near1 ? await near1.settle(kin) : kin()
   const near = full && !c.private && whole ? g.nearest(id, 6) : []
   const m = await rows([...par, ...sp, ...ch, ...sib, ...near.map(n => n.id)])
-  const ls = await q('select id, type, a, b, status, source from link where (a=$1 or b=$1)', [id]); const st = new Map<string, any>(); for (const l of ls) st.set(`${l.type}${l.a === id ? l.b : l.a}`, l)
-  const rel = (ids: Iterable<number>, t: string): Rel[] => [...ids].map(i => m.get(i)).filter(Boolean).map(x => { const l = st.get(t + x.id); return { ...card(x, me), status: l?.status ?? 'recorded', linkId: l?.id, linkSource: l?.source } }).sort(byYear)
+  const ls = await q('select id, type, a, b, status, source, cite from link where (a=$1 or b=$1)', [id]); const st = new Map<string, any>(); for (const l of ls) st.set(`${l.type}${l.a === id ? l.b : l.a}`, l)
+  const rel = (ids: Iterable<number>, t: string): Rel[] => [...ids].map(i => m.get(i)).filter(Boolean).map(x => { const l = st.get(t + x.id), k = card(x, me); return { ...k, status: l?.status ?? 'recorded', linkId: l?.id, linkSource: l?.source, linkCite: c.private || k.private ? undefined : l?.cite ?? undefined } }).sort(byYear)
   const flags = await q(`select id, reason, case when a=$1 then b else a end other from link where status='disputed' and (a=$1 or b=$1)`, [id]), fr = await rows(flags.map(f => f.other))
   // records of the same person in other sources, which were merged into this one
   const also = c.private ? [] : await q('select source, ext_id from person where merged_into=$1 and not withheld and ext_id is not null order by id limit 20', [id])

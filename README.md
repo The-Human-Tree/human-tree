@@ -2,7 +2,7 @@
 
 A free, open project to map everyone who has ever lived in a single family tree: [thehumantree.org](https://thehumantree.org)
 
-An estimated 117 billion people have ever been born. Human Tree has records of about 11 million of them so far, from Wikidata and Dutch civil records. Anyone can add their family, correct a mistake or join two records of the same person.
+An estimated 117 billion people have ever been born. Human Tree has records of about 11 million of them so far, from Wikidata and the civil records of the Netherlands and Suriname. Anyone can add their family, correct a mistake or join two records of the same person.
 
 There are no ads, nothing is for sale, and the code is open. Read [what we promise](GOVERNANCE.md#what-we-promise).
 
@@ -58,6 +58,7 @@ The public tree can be read without a key or an account: through an [open API](h
 
 - [How it works](docs/architecture.md): where things are, and the rules the code keeps
 - [How records are judged](docs/evidence.md)
+- [Where the records come from](docs/data.md)
 - [Suggesting a source](docs/sources.md)
 - [Hosting](docs/hosting.md)
 - [How decisions are made](GOVERNANCE.md)
@@ -68,4 +69,4 @@ Anyone who may be living is hidden from other visitors, except adults with an En
 
 ## Licenses
 
-The code is under the [MIT License](LICENSE), so you can use it for anything. The data has [its own licenses](DATA-LICENSE.md): Wikidata is CC0, and the Dutch records and people's contributions are CC BY-SA 4.0.
+The code is under the [MIT License](LICENSE), so you can use it for anything. The data has [its own licenses](DATA-LICENSE.md): Wikidata is CC0, and the Dutch and Surinamese records and people's contributions are CC BY-SA 4.0.

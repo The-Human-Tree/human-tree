@@ -36,7 +36,7 @@ export type Answers = ReturnType<typeof answers>
 export const answers = (t: Tools) => ({
   async search(q: unknown, limit?: unknown) { const text = String(q ?? '').trim().slice(0, 120); if (!text) throw fail(400, 'A name is required, such as q=Charles Darwin 1809'); return { people: await many(await t.search(text, within(limit, 1, 40, 10))) } },
   async person(id: unknown) {
-    await t.ready(); const p = await t.person(t.id(id)) as Person, near = async (l: Person['family']['parents']) => (await many(l)).map((x, i) => ({ ...x, link: l[i].status, linkSource: SOURCES[l[i].linkSource ?? '']?.name }))
+    await t.ready(); const p = await t.person(t.id(id)) as Person, near = async (l: Person['family']['parents']) => (await many(l)).map((x, i) => ({ ...x, link: l[i].status, linkSource: SOURCES[l[i].linkSource ?? '']?.name, linkCitation: l[i].linkCite }))
     return trim({ ...show(p, (await rows([p.id])).get(p.id)), parents: await near(p.family.parents), spouses: await near(p.family.spouses), children: await near(p.family.children), siblings: await near(p.family.siblings), otherSources: p.also?.map(x => origin(x.source, x.extId)), connectedFamilySize: p.familySize, nearestNotablePeople: p.nearest.map(n => ({ steps: n.steps, ...show(n.person) })), possibleDuplicates: p.matches || null, disputedRelatives: p.flags.map(f => ({ ...show(f.other), reason: f.reason })) })
   },
   async people(ids: unknown) { const l = [...new Set(String(ids ?? '').split(',').map(Number).filter(n => Number.isInteger(n) && n > 0 && n < 2 ** 31))].slice(0, 100); if (!l.length) throw fail(400, 'Entry numbers are required, such as ids=1,2,3'); return { people: await many(await cards(l)) } },

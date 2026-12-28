@@ -4,8 +4,8 @@ import { copyInts, copyIn, DATA, NONE, one, pool, q } from '../server/db.ts'
 const THIS_YEAR = new Date().getFullYear(), LIFESPAN = 110
 const g = await Graph.load()
 const N = g.n
-const birth = new Int16Array(N + 1).fill(NONE), death = new Int16Array(N + 1).fill(NONE), hasWiki = new Uint8Array(N + 1), dutch = new Uint8Array(N + 1)
-await copyInts(`select id, birth_year, death_year, (wiki_title is not null)::int, (source='openarchives')::int from person`, 5, r => { birth[r[0]] = r[1]; death[r[0]] = r[2]; hasWiki[r[0]] = r[3]; dutch[r[0]] = r[4] })
+const birth = new Int16Array(N + 1).fill(NONE), death = new Int16Array(N + 1).fill(NONE), hasWiki = new Uint8Array(N + 1), dutch = new Uint8Array(N + 1), closed = new Uint8Array(N + 1) // sources with nothing from the last 110 years
+await copyInts(`select id, birth_year, death_year, (wiki_title is not null)::int, (source='openarchives')::int, (source='suriname')::int from person`, 6, r => { closed[r[0]] = r[5]; birth[r[0]] = r[1]; death[r[0]] = r[2]; hasWiki[r[0]] = r[3]; dutch[r[0]] = r[4] })
 
 // Birth years: recorded where known, otherwise carried over from relatives, nearest first.
 const est = new Int16Array(N + 1).fill(NONE), hops = new Uint8Array(N + 1).fill(255)
@@ -29,7 +29,7 @@ for (let d = 1; front.length && d < 250; d++) {
 // Anyone who could still be alive is hidden, unless they are an adult with their own Wikipedia article.
 const living = new Uint8Array(N + 1), hidden = new Uint8Array(N + 1); let nl = 0, nh = 0
 for (let i = 1; i <= N; i++) {
-  if (death[i] !== NONE) continue
+  if (death[i] !== NONE || closed[i]) continue
   const latest = est[i] === NONE ? THIS_YEAR : est[i] + Math.min(hops[i], 6) * 25
   if (latest > THIS_YEAR - LIFESPAN) { living[i] = 1; nl++; if (!(hasWiki[i] && g.fame[i] >= 3 && birth[i] !== NONE && birth[i] <= THIS_YEAR - 18)) { hidden[i] = 1; nh++ } }
 }
