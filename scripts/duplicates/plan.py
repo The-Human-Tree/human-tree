@@ -9,7 +9,8 @@ at most five people of that name born there within five years, which makes a coi
 import json, re, subprocess, sys
 from collections import Counter, defaultdict
 import duckdb
-DB, OUT = sys.argv[1], sys.argv[2]
+from names import spelled_alike
+DB, OUT = sys.argv[1], sys.argv[2]; SPELLING = '--spelling' in sys.argv  # also joins parents whose names are spelled in two ways
 psql = lambda sql: subprocess.run(['psql', '-q', '-v', 'ON_ERROR_STOP=1', DB], input=sql, text=True, check=True)
 LARGE, ABOUT = 1000, 10
 FIELDS = ['birth_date', 'birth_year', 'birth_place', 'death_date', 'death_year', 'death_place', 'occupation']
@@ -63,6 +64,7 @@ def around(x, t, child):
     return {(L[i][1] if child else L[i][2]) for i in at[x] if L[i][0] == t and L[i][2 if child else 1] == x}
 why = Counter()
 
+named = lambda x, y: clean(x['name']) == clean(y['name']) or (SPELLING and spelled_alike(x['name'], y['name']))
 def plan(a, b, first=True, seen=None):
     """The merges that joining a and b takes, or None if something speaks against it."""
     seen = seen if seen is not None else set()
@@ -72,7 +74,7 @@ def plan(a, b, first=True, seen=None):
     if not x or not y: why['hidden relative'] += 1; return None
     if frozenset((a, b)) in no: why['rejected before'] += 1; return None
     if x['source'] == y['source'] == 'wikidata': why['two in Wikidata'] += 1; return None
-    if clean(x['name']) != clean(y['name']): why['other name of a parent'] += 1; return None
+    if not (clean(x['name']) == clean(y['name']) or (not first and named(x, y))): why['other name of a parent'] += 1; return None
     if sexes(x, y): why['other sex'] += 1; return None
     if clash(x, y, 'birth'): why['other birth'] += 1; return None
     if clash(x, y, 'death'): why['other death'] += 1; return None
@@ -86,7 +88,7 @@ def plan(a, b, first=True, seen=None):
     if pa and pb and pa != pb:
         left = set(pb - pa)
         for f in sorted(pa - pb):
-            m = [g for g in sorted(left) if g in P and f in P and not sexes(P[f], P[g]) and clean(P[f]['name']) == clean(P[g]['name'])]
+            m = [g for g in sorted(left) if g in P and f in P and not sexes(P[f], P[g]) and named(P[f], P[g])]
             if m:
                 sub = plan(f, m[0], False, seen)
                 if sub is None: return None
@@ -144,7 +146,7 @@ for a, b in pairs:
     if because[2:] == ['same_place'] and usual: why['a common name in that place'] += 1; continue
     if len(because) < 4 and x['component'] != y['component'] and family(x['component']) != family(y['component']) and x['component'] in large and y['component'] in large: why['two large families'] += 1; continue
     merge(a, b, because); done += 1
-    for f, g in m[1:]: merge(f, g, ['same_name', 'merged_child'])
+    for f, g in m[1:]: merge(f, g, ['same_name' if clean(P[top(f)]['name']) == clean(P[top(g)]['name']) else 'like_name', 'merged_child'])
 with open(f'{OUT}/merges.jsonl', 'w') as f:
     for m in out: f.write(json.dumps(m, ensure_ascii=False) + '\n')
 json.dump({x: family(x) for x in fam}, open(f'{OUT}/families.json', 'w'))

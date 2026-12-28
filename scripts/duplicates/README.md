@@ -19,3 +19,18 @@ Every merge is an entry in [Recent changes](https://thehumantree.org/changes) an
 How often does this happen by chance? Looking for the same name and birthplace on a day 15 to 40 days away, when it can't be the same person, finds about 120 pairs. On the same day there are 40,600. So about 1 in 300 is a coincidence. A pair with nothing but the birthplace in common is joined only if at most five people of that name were born there within five years.
 
 15,245 pairs were left because the parents couldn't be joined. Most have names in two spellings, such as Josina Polhuijsen and Clasina Polhuizen.
+
+## Parents whose names are spelled in two ways
+
+With `--spelling`, `plan.py` also joins parents whose names are one name in two spellings, by the rules in `names.py`. The surname has to sound the same or differ by a letter or two, and a given name has to be shared or spelled alike. This has been tested but **not used on the live tree**, because [the rules for programs](../../GOVERNANCE.md) allow the same name only.
+
+The test compares children with the same name, born on the same day, with those born 12 to 69 days apart, who can't be one person:
+
+| Names of the parents | Same day | By chance |
+| --- | --- | --- |
+| Both the same or spelled alike, same birthplace | 8,681 | 1.5 |
+| Both the same or spelled alike, no birthplace in common | 1,306 | 0.4 |
+| One is another name, same birthplace | 1,783 | 2.3 |
+| One is another name, no birthplace in common | 484 | 24 |
+
+It would make 27,449 more merges: 11,274 people and 16,175 of their parents. Different first names, such as Josina and Clasina, stay apart.
