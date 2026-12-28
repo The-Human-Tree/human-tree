@@ -1,7 +1,7 @@
 import { useId, useState } from 'react'
 import { readDate, yearOf } from '../../shared/dates.ts'
 import { date } from '../lib.ts'
-export type Form = { name: string; sex: string; birthDate: string; deathDate: string; birthPlace: string; deathPlace?: string; occupation?: string; description?: string; deceased?: boolean }
+export type Form = { name: string; sex: string; birthDate: string; deathDate: string; birthPlace: string; deathPlace?: string; occupation?: string; description?: string; cite?: string; deceased?: boolean }
 export const blank = (sex = 'U'): Form => ({ name: '', sex, birthDate: '', deathDate: '', birthPlace: '' })
 export const isBlank = (v: Form) => !v.name.trim() && !v.birthDate.trim() && !v.deathDate.trim() && !v.birthPlace.trim()
 /** A stored date as text that readDate() can read back. */
@@ -37,7 +37,7 @@ export function Fields({ v, set, full, more, self, sex = true, auto = true, show
     {on('birthDate') && D('birthDate', 'Born')}{on('birthPlace') && T('birthPlace', 'Birthplace', 'Town')}
     {!self && !full && !only && <Choice label="Status" value={dead ? 'D' : v.deceased === false ? 'L' : 'U'} options={[['L', 'Living'], ['D', 'Deceased'], ['U', 'Unknown']]} onPick={x => set({ ...v, deceased: x === 'D' ? true : x === 'L' ? false : undefined, deathDate: x === 'D' ? v.deathDate : '' })} />}
     {!self && (only || full || dead) && on('deathDate') && D('deathDate', 'Died')}{(only || full || (more && dead)) && on('deathPlace') && T('deathPlace', 'Place of death', 'Town')}
-    {(only || full || more) && on('occupation') && T('occupation', 'Occupation', '', true)}{full && <label className="field wide"><span>Description</span><textarea rows={2} value={v.description ?? ''} onChange={e => set({ ...v, description: e.target.value })} /></label>}</div>
+    {(only || full || more) && on('occupation') && T('occupation', 'Occupation', '', true)}{more && T('cite', 'Source', 'Document, web address or family knowledge', true)}{full && <label className="field wide"><span>Description</span><textarea rows={2} value={v.description ?? ''} onChange={e => set({ ...v, description: e.target.value })} /></label>}</div>
 }
 function Choice({ label, value, options, onPick }: { label: string; value: string; options: [string, string][]; onPick: (v: string) => void }) {
   const id = useId(); return <fieldset className="field wide choice"><legend>{label}</legend><div>{options.map(([k, l]) => <label key={k}><input type="radio" name={id} checked={value === k} onChange={() => onPick(k)} /><span>{l}</span></label>)}</div></fieldset>

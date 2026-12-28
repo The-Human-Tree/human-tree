@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import type { Card, MatchItem, Person, Stats } from '../../shared/types.ts'
-import { api, client, date, life, n, SOURCE, useApi, useTitle } from '../lib.ts'
+import { api, client, date, life, n, sourceName, useApi, useTitle } from '../lib.ts'
 import { Bone, Err, Face, RowBone, times, useSigned, Wait } from '../ui/bits.tsx'
 export default function Help() {
   useTitle('Review records'); const [q, setQ] = useSearchParams(), show = q.get('show') ?? 'same', { data: s } = useApi<Stats>('/stats')
@@ -17,7 +17,7 @@ function Same({ person }: { person: string | null }) {
   const say = (same: boolean) => ask(async () => { setErr(''); try { await api(`/matches/${m.id}`, { body: { same } }); setGone([...gone, m.id]); client.invalidateQueries({ queryKey: ['/stats'] }) } catch (e) { setErr((e as Error).message); setGone([...gone, m.id]) } })
   const R = ({ t, f }: { t: string; f: (p: Person) => string | null }) => { const a = f(m.a), b = f(m.b); return a || b ? <tr className={a && b && a.toLowerCase() === b.toLowerCase() ? 'eq' : ''}><th scope="row">{t}</th><td>{a ?? <i>Not recorded</i>}</td><td>{b ?? <i>Not recorded</i>}</td></tr> : null }
   const names = (l: Card[]) => l.slice(0, 6).map(x => x.name).join(', ') || null
-  return <>{dialog}<div className="compare" key={m.id}><table><thead><tr><td />{[m.a, m.b].map(p => <th key={p.id} scope="col"><Face p={p} size={84} /><Link to={`/person/${p.id}`} target="_blank">{p.name}</Link><span>From {SOURCE[p.source].name}</span></th>)}</tr></thead>
+  return <>{dialog}<div className="compare" key={m.id}><table><thead><tr><td />{[m.a, m.b].map(p => <th key={p.id} scope="col"><Face p={p} size={84} /><Link to={`/person/${p.id}`} target="_blank">{p.name}</Link><span>From {sourceName(p.source)}</span></th>)}</tr></thead>
     <tbody><R t="Born" f={p => date(p.born)} /><R t="Birthplace" f={p => p.birthPlace} /><R t="Died" f={p => date(p.died)} /><R t="Place of death" f={p => p.deathPlace} /><R t="Known as" f={p => p.description} /><R t="Parents" f={p => names(p.family.parents)} /><R t="Married" f={p => names(p.family.spouses)} /><R t="Children" f={p => names(p.family.children)} /></tbody></table>
     {m.joins && Math.min(...m.joins) > 1000 && <p className="joins">Merging these records would connect two families, of <b>{n(m.joins[0])}</b> and <b>{n(m.joins[1])}</b> people.</p>}
     {m.note && <p className="hint">{m.note}</p>}<p className="ask-q">Do these records describe the same person?</p>{err && <p className="error" role="alert">{err}</p>}<div className="actions mid"><button className="btn" onClick={() => say(true)}>Merge</button><button className="btn ghost dark" onClick={() => say(false)}>Keep separate</button><button className="link" onClick={() => setGone([...gone, m.id])}>Skip</button></div></div><p className="hint small mid">Decisions can be reverted from Recent changes.</p></>

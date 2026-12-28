@@ -71,7 +71,7 @@ Without `--ai` it measures the rules, which is free. On 27 December 2026 the rul
 
 ## Database changes
 
-`db/trees.sql`, `db/safety.sql` and `db/upkeep.sql` are safe to repeat. The server runs them itself on your own computer. Online, run them by hand before deploying a version that needs them:
+`db/trees.sql`, `db/safety.sql`, `db/upkeep.sql` and `db/drafts.sql` are safe to repeat. The server runs them itself on your own computer. Online, run them by hand before deploying a version that needs them:
 
 ```bash
 node --env-file=.env.online --import tsx scripts/migrate.ts

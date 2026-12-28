@@ -7,6 +7,7 @@ test -f $WEB/graph.bin || { echo "Missing $WEB/graph.bin. See docs/hosting.md"; 
 rm -rf .vercel/output; mkdir -p $FN/data
 node --import tsx scripts/home-data.ts || echo "Using the main page data from the last build"
 npx vite build --outDir $OUT/static --emptyOutDir --logLevel warn
+cp shared/openapi.json $OUT/static/openapi.json
 npx vite build --ssr src/server.tsx --outDir .cache/ssr --emptyOutDir --logLevel warn
 if test -f $WEB/pages.json; then
   node --import tsx scripts/pages/render.ts "$PWD/$OUT/static" "$PWD/.cache/ssr/server.js" $WEB/pages.json $OUT/functions/pages.func
@@ -26,6 +27,9 @@ cat > $OUT/config.json <<J
   { "src": "/assets/(.*)", "headers": { "cache-control": "public, max-age=31536000, immutable" }, "continue": true },
   { "src": "/(.*)", "headers": { "x-content-type-options": "nosniff", "referrer-policy": "strict-origin-when-cross-origin", "x-frame-options": "DENY" }, "continue": true },
   { "src": "/api/(.*)", "dest": "/api" },
+  { "src": "^/mcp/?$", "dest": "/api" },
+  { "src": "^/openapi[.]json$", "headers": { "access-control-allow-origin": "*" }, "continue": true },
+  { "src": "^/llms[.]txt$", "headers": { "content-type": "text/plain; charset=utf-8", "access-control-allow-origin": "*" }, "continue": true },
   { "src": "^/(?:family-trees|related|lists)(?:/[^/]*)?/?$", "dest": "/pages" },
   { "src": "^/(?:index|shell|person|help-doubtful|help-missing)[.]html$", "status": 404 },
   { "src": "^/person/[0-9]+/?$", "dest": "/person.html" },
@@ -34,7 +38,7 @@ cat > $OUT/config.json <<J
   { "src": "^/help/?$", "missing": [{ "type": "query", "key": "person" }, { "type": "query", "key": "show" }], "dest": "/help.html" },
   { "src": "^/add/?$", "missing": [{ "type": "query", "key": "step" }], "dest": "/add.html" },
   { "src": "^/connect/?$", "missing": [{ "type": "query", "key": "a" }, { "type": "query", "key": "b" }], "dest": "/connect.html" },
-  { "src": "^/(about|changes)/?$", "dest": "/$1.html" },
+  { "src": "^/(about|changes|ai|developers)/?$", "dest": "/$1.html" },
   { "handle": "filesystem" },
   { "src": "/(.*)", "dest": "/shell.html" } ] }
 J

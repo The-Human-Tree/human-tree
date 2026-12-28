@@ -2,7 +2,7 @@
 import { readFileSync, writeFileSync, readdirSync, rmSync } from 'node:fs'
 const out = process.argv[2], server = process.argv[3]
 const { render, PAGES } = await import(server) as { render: (u: string) => string; PAGES: Record<string, string> }
-const TITLE: Record<string, string> = { help: 'Review records', 'help-doubtful': 'Review records', 'help-missing': 'Review records', add: 'Add a family tree', connect: 'Find a relationship', about: 'About Human Tree', changes: 'Recent changes' }
+const TITLE: Record<string, string> = { help: 'Review records', 'help-doubtful': 'Review records', 'help-missing': 'Review records', add: 'Add a family tree', connect: 'Find a relationship', about: 'About Human Tree', changes: 'Recent changes', ai: 'Use with AI', developers: 'API and data' }
 const fonts = readdirSync(out + '/assets').filter(f => /^(young-serif-latin-400-normal|atkinson-hyperlegible-next-latin-wght-normal)-.*\.woff2$/.test(f)), pic = (n: RegExp) => '/assets/' + readdirSync(out + '/assets').find(f => n.test(f))
 if (fonts.length !== 2) throw new Error('The fonts were not found')
 let html = readFileSync(out + '/index.html', 'utf8')

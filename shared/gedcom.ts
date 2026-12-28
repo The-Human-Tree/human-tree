@@ -1,4 +1,4 @@
-export type GedPerson = { key: string; name: string; sex: 'M' | 'F' | 'U'; birthDate: string | null; birthYear: number | null; birthPlace: string | null; deathDate: string | null; deathYear: number | null; deathPlace: string | null; deceased: boolean; occupation: string | null }
+export type GedPerson = { key: string; name: string; sex: 'M' | 'F' | 'U'; birthDate: string | null; birthYear: number | null; birthPlace: string | null; deathDate: string | null; deathYear: number | null; deathPlace: string | null; deceased: boolean; occupation: string | null; cite: string | null }
 export type Gedcom = { people: GedPerson[]; links: { type: 'P' | 'S'; a: string; b: string }[] }
 const MON = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC']
 const FRENCH = ['VEND', 'BRUM', 'FRIM', 'NIVO', 'PLUV', 'VENT', 'GERM', 'FLOR', 'PRAI', 'MESS', 'THER', 'FRUC', 'COMP'], HEBREW = ['TSH', 'CSH', 'KSL', 'TVT', 'SHV', 'ADR', 'ADS', 'NSN', 'IYR', 'SVN', 'TMZ', 'AAV', 'ELL']
@@ -51,13 +51,16 @@ export function parseGedcom(text: string): Gedcom {
   }
   if (!recs.some(r => r.node.tag === 'INDI')) throw new Error('The file contains no people or is not in GEDCOM format.')
   const get = (n: Node | undefined, t: string) => n?.kids.find(k => k.tag === t)
+  // the sources named for a person or for one of their events
+  const titles = new Map(recs.filter(r => r.node.tag === 'SOUR').map(r => [r.id, (get(r.node, 'TITL') ?? get(r.node, 'ABBR'))?.val ?? '']))
+  const cited = (n: Node) => { const all = n.kids.flatMap(k => (k.tag === 'SOUR' ? [k] : k.kids.filter(x => x.tag === 'SOUR'))).map(k => { const t = k.val.startsWith('@') ? titles.get(k.val) : k.val, pg = get(k, 'PAGE')?.val; return t ? [t, pg].filter(Boolean).join(', ') : pg ?? '' }).map(t => t.replace(/\s+/g, ' ').trim()).filter(Boolean); return [...new Set(all)].slice(0, 3).join('; ').slice(0, 300) || null }
   const people = recs.filter(r => r.node.tag === 'INDI').map(({ id, node }): GedPerson => {
     const b = get(node, 'BIRT') ?? get(node, 'CHR') ?? get(node, 'BAPM'), dead = get(node, 'DEAT'), d = dead?.val.toUpperCase() === 'N' ? undefined : dead ?? get(node, 'BURI'), nm = get(node, 'NAME')
     const bd = gedDate(get(b, 'DATE')?.val ?? ''), dd = gedDate(get(d, 'DATE')?.val ?? ''), sx = get(node, 'SEX')?.val.toUpperCase()
     return {
       key: id, name: (nm?.val || [get(nm, 'GIVN')?.val, get(nm, 'SURN')?.val].filter(Boolean).join(' ')).replace(/\//g, ' ').replace(/\s+/g, ' ').trim() || 'Unknown', sex: sx === 'M' || sx === 'F' ? sx : 'U',
       birthDate: bd.date, birthYear: bd.year, birthPlace: get(b, 'PLAC')?.val || null, deathDate: dd.date, deathYear: dd.year, deathPlace: get(d, 'PLAC')?.val || null,
-      deceased: !!d, occupation: get(node, 'OCCU')?.val || null,
+      deceased: !!d, occupation: get(node, 'OCCU')?.val || null, cite: cited(node),
     }
   })
   const known = new Set(people.map(p => p.key)), links: Gedcom['links'] = []

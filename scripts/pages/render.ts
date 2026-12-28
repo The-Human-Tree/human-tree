@@ -35,6 +35,6 @@ for (const d of made) {
 // for an address with no page: only the frame, marked as not found
 add('', frame.replace('</head>', '<meta name="robots" content="noindex"></head>').replace('<div id="root"></div>', () => `<div id="root" data-page="shell">${render('/family').replace(/<main id="main">[\s\S]*<\/main>/, '<main id="main"></main>')}</div>`))
 mkdirSync(target, { recursive: true }); writeFileSync(target + '/pages.json', JSON.stringify(index)); writeFileSync(target + '/pages.bin', Buffer.concat(parts))
-const date = statSync(source).mtime.toISOString().slice(0, 10), urls = ['/', '/about', '/connect', '/add', ...made.map(p => p.path)]
+const date = statSync(source).mtime.toISOString().slice(0, 10), urls = ['/', '/about', '/connect', '/add', '/ai', '/developers', ...made.map(p => p.path)]
 writeFileSync(out + '/sitemap.xml', `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.map(u => `<url><loc>${SITE}${u}</loc>${u.length > 8 ? `<lastmod>${date}</lastmod>` : ''}</url>`).join('\n')}\n</urlset>\n`)
 console.log(`${made.length} pages, ${Math.round(at / 1000)} KB packed, ${Math.round(plain / made.length / 1000)} KB each on average, ${Math.round(widest / 1000)} KB at most`)

@@ -2,7 +2,7 @@ import { readDate, yearOf } from './dates.ts'
 export type Field = 'name' | 'sex' | 'birthDate' | 'deathDate' | 'birthPlace' | 'deathPlace' | 'occupation' | 'relatives'
 /** One person in a tree that has not been published. Dates are text as typed until they are saved. */
 export type TreePerson = {
-  key: string; name: string; sex: string; birthDate?: string | null; deathDate?: string | null; birthPlace?: string | null; deathPlace?: string | null; occupation?: string | null; description?: string | null; deceased?: boolean
+  key: string; name: string; sex: string; birthDate?: string | null; deathDate?: string | null; birthPlace?: string | null; deathPlace?: string | null; occupation?: string | null; description?: string | null; /** Where the details come from. Published with them. */ cite?: string | null; deceased?: boolean
   /** Keep the details of someone who has died out of the public tree. */ hide?: boolean
   /** The public entry for the same person. */ existing?: number
   /** Every suggested public entry was turned down. */ no?: boolean
@@ -10,7 +10,7 @@ export type TreePerson = {
   /** Readings that need checking. */ unsure?: { field: Field; why: string }[]
 }
 export type TreeLink = { type: 'P' | 'S'; a: string; b: string }
-export type Draft = { title: string; people: TreePerson[]; links: TreeLink[]; me?: string; sample?: boolean; unread?: string | null }
+export type Draft = { title: string; people: TreePerson[]; links: TreeLink[]; me?: string; sample?: boolean; unread?: string | null; /** The code of the link it came by, when a person's own AI prepared it. */ sent?: string }
 /** The one rule for who is hidden, used by the server and by the preview, so the preview is exact. */
 export const mayBeLiving = (p: { birthYear?: number | null; deathYear?: number | null; deceased?: boolean }, now = new Date().getFullYear()) => p.deathYear == null && !p.deceased && (p.birthYear == null || p.birthYear > now - 110)
 export const years = (p: TreePerson) => ({ birthYear: yearOf(readDate(p.birthDate).value), deathYear: yearOf(readDate(p.deathDate).value), deceased: p.deceased })
@@ -43,7 +43,7 @@ export function gedcom(d: Draft): string {
   for (const p of d.people) {
     const w = p.name.trim().split(/\s+/), last = w.length > 1 ? w.pop()! : ''; out.push(`0 ${id.get(p.key)} INDI`, `1 NAME ${one(w.join(' '))}${last ? ` /${one(last)}/` : ''}`); if (p.sex === 'M' || p.sex === 'F') out.push(`1 SEX ${p.sex}`)
     const ev = (t: string, date: string | null, place?: string | null, yes?: boolean) => { if (date || place || yes) { out.push(`1 ${t}${!date && !place ? ' Y' : ''}`); if (date) out.push(`2 DATE ${date}`); if (place) out.push(`2 PLAC ${one(place)}`) } }
-    ev('BIRT', when(p.birthDate), p.birthPlace); ev('DEAT', when(p.deathDate), p.deathPlace, p.deceased); if (p.occupation) out.push(`1 OCCU ${one(p.occupation)}`)
+    ev('BIRT', when(p.birthDate), p.birthPlace); ev('DEAT', when(p.deathDate), p.deathPlace, p.deceased); if (p.occupation) out.push(`1 OCCU ${one(p.occupation)}`); if (p.cite) out.push(`1 SOUR ${one(p.cite)}`)
   }
   const fam = new Map<string, { a: string[]; c: string[] }>(), get = (a: string[]) => { const s = [...a].sort(), k = s.join(' '); if (!fam.has(k)) fam.set(k, { a: s, c: [] }); return fam.get(k)! }
   for (const l of d.links) if (l.type === 'S') get([l.a, l.b]); for (const p of d.people) { const up = kin(d, p.key).parents.slice(0, 2); if (up.length) get(up).c.push(p.key) }

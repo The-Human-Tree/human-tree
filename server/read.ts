@@ -4,8 +4,9 @@ import { z } from 'zod'
 import { existsSync, readdirSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
-import { readDate, yearOf } from '../shared/dates.ts'
-import { loops, type Draft, type TreeLink, type TreePerson } from '../shared/tree.ts'
+import type { Draft } from '../shared/tree.ts'
+import { toDraft } from '../shared/incoming.ts'
+export { toDraft }
 
 /** Which model reads documents. A small, inexpensive one by default; set READING_MODEL to try another. */
 export const MODEL = process.env.READING_MODEL || 'claude-haiku-5-5', MAX_OUTPUT = 64_000
@@ -78,25 +79,4 @@ export async function* readDocuments(body: Incoming, signal?: AbortSignal, used?
   }
   const tree = toDraft(out, files.length + (text ? 1 : 0)); if (!tree.people.length) throw fail(422, 'No family information was found in these documents.')
   yield { tree }
-}
-/** Turns a reading into a draft and marks everything that does not add up, so nothing doubtful passes silently. */
-export function toDraft(r: z.infer<typeof Reading>, documents: number): Draft {
-  const people = new Map<string, TreePerson>()
-  for (const p of r.people) {
-    const name = p.name.trim().slice(0, 160); if (!name || people.has(p.id)) continue
-    const unsure = p.unsure.map(u => ({ field: u.field, why: u.why.slice(0, 140) })), doubt = (field: 'birthDate' | 'deathDate', why: string) => { if (!unsure.some(u => u.field === field)) unsure.push({ field, why }) }
-    for (const k of ['birthDate', 'deathDate'] as const) { const d = readDate(p[k]); if (d.choices) doubt(k, 'Day and month could be swapped'); else if (d.error) doubt(k, 'The date is incomplete or unclear') }
-    const b = yearOf(readDate(p.birthDate).value), d = yearOf(readDate(p.deathDate).value); if (b != null && d != null && (d < b || d - b > 110)) doubt('deathDate', d < b ? 'The death date is before the birth date' : `The dates give an age of ${d - b}`)
-    people.set(p.id, { key: p.id, name, sex: p.sex, birthDate: p.birthDate ?? '', deathDate: p.deathDate ?? '', birthPlace: p.birthPlace ?? '', deathPlace: p.deathPlace ?? '', occupation: p.occupation ?? '', deceased: p.deceased || undefined, unsure, source: p.document >= 1 && p.document <= documents ? { file: Math.floor(p.document) - 1, page: p.page, quote: p.quote.slice(0, 240) } : undefined })
-  }
-  const links: TreeLink[] = [], born = (k: string) => yearOf(readDate(people.get(k)!.birthDate).value)
-  for (const l of r.relations) {
-    const type = l.type === 'parent' ? 'P' : 'S'; if (l.a === l.b || !people.has(l.a) || !people.has(l.b) || links.some(x => x.type === type && ((x.a === l.a && x.b === l.b) || (type === 'S' && x.a === l.b && x.b === l.a)))) continue
-    const child = people.get(l.b)!; if (type === 'P') {
-      if (loops(links, l.a, l.b) || links.filter(x => x.type === 'P' && x.b === l.b).length >= 2) { child.unsure!.push({ field: 'relatives', why: `${people.get(l.a)!.name} was also read as a parent` }); continue }
-      const a = born(l.a), b = born(l.b); if (a != null && b != null && (b - a < 11 || b - a > 90)) child.unsure!.push({ field: 'relatives', why: `The dates conflict with those of ${people.get(l.a)!.name}` })
-    }
-    links.push({ type, a: l.a, b: l.b })
-  }
-  return { title: r.title.trim().slice(0, 120) || 'Family tree', people: [...people.values()], links, me: r.writer && people.has(r.writer) ? r.writer : undefined, unread: r.unread }
 }

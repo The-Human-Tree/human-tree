@@ -7,6 +7,8 @@ import type { Dot } from '../ui/Rings.tsx'
 import { Explorer } from '../ui/Explorer.tsx'
 import { Scale } from '../ui/Scale.tsx'
 import { Face, Picker } from '../ui/bits.tsx'
+import { AddToClaude, AskAI } from '../ui/AskAI.tsx'
+import { Mark } from '../ui/brands.tsx'
 import { GitHub, Icon, REPO } from '../ui/kit.tsx'
 import { FamilyChart } from '../ui/FamilyChart.tsx'
 import { SAMPLE } from '../sample.ts'
@@ -39,7 +41,7 @@ export default function Home() {
           <h1>The family tree of all humanity</h1>
           <p className="lede">Human Tree is a free, open project to map everyone who has ever lived. Anyone can contribute.{s && ` So far, ${n(s.people)} people have been recorded.`}</p>
           <div className="hero-find"><Picker big label="Search Human Tree" placeholder="Search Human Tree" onText={setTyped} onPick={p => nav(`/person/${p.id}`)} /></div>
-          <p className="hero-add"><Link className="btn" to="/add">Add your family</Link></p>
+          <p className="hero-add"><Link className="btn" to="/add">Add your family</Link><a className="btn quiet" href="#ai"><Mark of="claude" /><Mark of="chatgpt" />Use with AI</a></p>
           {!!first.length && <div className="starts"><span>Selected people</span>{first.map(p => <Link key={p.id} to={`/person/${p.id}`} title={p.name}><Face p={p} size={46} now /><b>{p.name.replace(/^.*? (?=(van |von )?\S+$)/i, '')}</b></Link>)}</div>}
           {here && spot ? <p className="now"><Link to={`/person/${spot.id}`}>{spot.name}</Link> is one of {n(spot.familySize)} people in the largest connected family. <Link to="/">Clear</Link></p>
             : shown && <p className="now"><Link to={`/connect?a=${shown.a.id}&b=${shown.b.id}`}>{shown.a.name} and {shown.b.name}</Link> are {shown.chain!.steps.length} steps apart</p>}
@@ -47,6 +49,8 @@ export default function Home() {
         <Explorer thread={dots} total={s?.people ?? 0} find={typed} onDrawn={drawn} />
       </section>
       {s && <Scale people={s.people} />}
+      <section className="band with-ai" id="ai"><div className="with-ai-main"><div><h2>Use Human Tree with Claude or ChatGPT</h2><p className="intro">An AI assistant can prepare your family tree from documents, notes and memories, or look up people here. Copy the prompt into a new conversation or an existing project.</p><p className="hint">The assistant gives you a private link. Nothing is saved or published until you open it and check the tree.</p></div><AskAI /></div>
+        <ul className="with-ai-more"><li><h3>Connector</h3><p>Assistants can search the tree and send families in any conversation.</p><div className="actions"><AddToClaude /><Link to="/ai">ChatGPT and other apps</Link></div></li><li><h3>Open API</h3><p>Programs can read people, family trees and relationships without a key.</p><div className="actions"><Link className="btn quiet" to="/developers">View the API</Link></div></li></ul></section>
       <section className="band part"><h2>Taking part</h2><p className="intro">Anyone can contribute family records, knowledge and ideas. Most of the software is built by artificial intelligence, and its code is public.</p><ul>
         <li><h3>Add a family</h3><p>A family tree can be entered by hand or read from a document, and kept private or made public.</p><Link className="btn quiet" to="/add">Add your family</Link></li>
         <li><h3>Review records</h3><p>{s ? `${n(s.openMatches)} pairs of records may describe the same person, and ${n(s.flagged)} family links are disputed.` : 'Some records may describe the same person, and some family links are disputed.'}</p><Link className="btn quiet" to="/help">Review records</Link></li>

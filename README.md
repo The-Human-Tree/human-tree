@@ -14,6 +14,7 @@ People bring family records, knowledge and ideas. Most of the software is built 
 | --- | --- |
 | Two minutes | [Decide whether two records are the same person](https://thehumantree.org/help) |
 | A family story | [Add your family](https://thehumantree.org/add), from a document or by hand |
+| An AI assistant, such as Claude or ChatGPT | [Have it prepare your family tree](https://thehumantree.org/ai) from your files and notes |
 | A local archive or a set of records | [Suggest a source](docs/sources.md) |
 | A problem or an idea | [Open an issue](https://github.com/The-Human-Tree/human-tree/issues/new/choose) |
 
@@ -48,6 +49,10 @@ The full set of 11 million people takes about 20 GB of disk. [Loading the full d
 ### Reading documents
 
 Photographs, PDF files and text are read by Claude. Everything else works without it. To turn it on, copy `.env.example` to `.env`, add a key, and restart. Git ignores `.env`.
+
+## Use the data
+
+The public tree can be read without a key or an account: through an [open API](https://thehumantree.org/developers), or in Claude, ChatGPT and other AI apps with the MCP server at `https://thehumantree.org/mcp`. [Use with AI](https://thehumantree.org/ai) has the steps and a prompt to copy.
 
 ## Find your way around
 

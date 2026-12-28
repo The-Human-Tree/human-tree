@@ -1,0 +1,772 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Human Tree API",
+    "version": "1.0.0",
+    "description": "A free, open family tree of all humanity. No key or account is needed. People who may be living are never named. Data from Wikidata is CC0; Dutch records from Open Archives and entries by contributors are CC BY-SA 4.0. Up to 6,000 requests an hour.",
+    "license": {
+      "name": "See the data license",
+      "url": "https://github.com/The-Human-Tree/human-tree/blob/main/DATA-LICENSE.md"
+    }
+  },
+  "servers": [
+    {
+      "url": "https://thehumantree.org/api/v1"
+    }
+  ],
+  "paths": {
+    "/search": {
+      "get": {
+        "operationId": "searchPeople",
+        "summary": "Search people by name",
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "description": "A name, with a year of birth if known, such as Charles Darwin 1809",
+            "schema": {
+              "type": "string"
+            },
+            "required": true
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "description": "How many to return",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 40,
+              "default": 10
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "People, best matches first",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "people": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/Person"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "What went wrong, in words",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/people/{id}": {
+      "get": {
+        "operationId": "getPerson",
+        "summary": "One person with their close relatives",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "The number of an entry, as in its address on the site",
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The person, with parents, spouses, children, siblings and nearest notable people",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Person"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "What went wrong, in words",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/people": {
+      "get": {
+        "operationId": "getPeople",
+        "summary": "Several people at once",
+        "parameters": [
+          {
+            "name": "ids",
+            "in": "query",
+            "description": "Up to 100 entry numbers, separated by commas",
+            "schema": {
+              "type": "string"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The people",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "people": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/Person"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "What went wrong, in words",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/people/{id}/tree": {
+      "get": {
+        "operationId": "getTree",
+        "summary": "Ancestors and descendants, as JSON or GEDCOM",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "The number of an entry, as in its address on the site",
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "name": "up",
+            "in": "query",
+            "description": "Generations of ancestors",
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 6,
+              "default": 4
+            }
+          },
+          {
+            "name": "down",
+            "in": "query",
+            "description": "Generations of descendants",
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 4,
+              "default": 1
+            }
+          },
+          {
+            "name": "format",
+            "in": "query",
+            "description": "json, or gedcom for genealogy software",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "json",
+                "gedcom"
+              ],
+              "default": "json"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Up to 420 people, and the links between them",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "root": {
+                      "type": "integer"
+                    },
+                    "people": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/Person"
+                      }
+                    },
+                    "relations": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "type": {
+                            "type": "string",
+                            "enum": [
+                              "parent",
+                              "spouse"
+                            ]
+                          },
+                          "a": {
+                            "type": "integer",
+                            "description": "For parent: the parent"
+                          },
+                          "b": {
+                            "type": "integer",
+                            "description": "For parent: the child"
+                          },
+                          "link": {
+                            "type": "string",
+                            "description": "probable means that a program matched the records"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "What went wrong, in words",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/relationship": {
+      "get": {
+        "operationId": "findRelationship",
+        "summary": "How two people are connected",
+        "parameters": [
+          {
+            "name": "from",
+            "in": "query",
+            "description": "The number of the first entry",
+            "schema": {
+              "type": "integer"
+            },
+            "required": true
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "description": "The number of the second entry",
+            "schema": {
+              "type": "integer"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The shortest path, and the nearest shared ancestor if one is recorded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "What went wrong, in words",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/stats": {
+      "get": {
+        "operationId": "getStats",
+        "summary": "Totals for the whole tree",
+        "responses": {
+          "200": {
+            "description": "The number of people, links and sources",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "What went wrong, in words",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/matches": {
+      "post": {
+        "operationId": "findMatches",
+        "summary": "Check whether people already have entries",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "people"
+                ],
+                "properties": {
+                  "people": {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/components/schemas/FamilyMember"
+                    },
+                    "maxItems": 100
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Likely entries, with reasons. Only people who have died and have a birth year are compared",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "What went wrong, in words",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/families": {
+      "post": {
+        "operationId": "uploadFamily",
+        "summary": "Send a family and get a private link to check it",
+        "description": "Nothing is published. The answer contains a link. Whoever the family belongs to opens it, checks the tree, and chooses to keep it private or make it public. The link works for 7 days.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Family"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The link, and what to check",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "url": {
+                      "type": "string",
+                      "description": "Give this link to the person"
+                    },
+                    "draft": {
+                      "type": "string",
+                      "description": "Send this with a later part of the same family"
+                    },
+                    "people": {
+                      "type": "integer"
+                    },
+                    "relationships": {
+                      "type": "integer"
+                    },
+                    "mayBeLiving": {
+                      "type": "integer",
+                      "description": "How many would be hidden from others in a public tree"
+                    },
+                    "check": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "notConnected": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "notes": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "description": "Anything that was left out"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "What went wrong, in words",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "Person": {
+        "type": "object",
+        "description": "Empty fields are left out",
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "name": {
+            "type": "string",
+            "description": "Private person when the details are hidden"
+          },
+          "private": {
+            "type": "boolean"
+          },
+          "sex": {
+            "type": "string",
+            "enum": [
+              "M",
+              "F"
+            ]
+          },
+          "birthDate": {
+            "type": "string",
+            "description": "1809-02-12, 1809-02, 1809 or about 1809. Years BC are negative"
+          },
+          "deathDate": {
+            "type": "string"
+          },
+          "estimatedBirthYear": {
+            "type": "integer",
+            "description": "Worked out from relatives, when no birth date is recorded"
+          },
+          "birthPlace": {
+            "type": "string"
+          },
+          "deathPlace": {
+            "type": "string"
+          },
+          "occupation": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "source": {
+            "type": "object",
+            "description": "Where the record comes from",
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "license": {
+                "type": "string"
+              },
+              "url": {
+                "type": "string",
+                "description": "The original record"
+              },
+              "citation": {
+                "type": "string",
+                "description": "What a contributor gave as the source, such as a certificate"
+              }
+            }
+          },
+          "url": {
+            "type": "string",
+            "description": "The page for people"
+          },
+          "details": {
+            "type": "string",
+            "description": "The same person in this API"
+          },
+          "otherSources": {
+            "type": "array",
+            "description": "Records of the same person in other sources, merged into this one",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string"
+                },
+                "license": {
+                  "type": "string"
+                },
+                "url": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "link": {
+            "type": "string",
+            "enum": [
+              "recorded",
+              "probable"
+            ],
+            "description": "On a relative: whether the source states the relationship, or a program matched it"
+          },
+          "linkSource": {
+            "type": "string",
+            "description": "On a relative: the source of the relationship"
+          }
+        }
+      },
+      "Family": {
+        "type": "object",
+        "required": [
+          "people",
+          "relations"
+        ],
+        "properties": {
+          "title": {
+            "type": "string",
+            "description": "Such as Berg family"
+          },
+          "people": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FamilyMember"
+            },
+            "maxItems": 2000
+          },
+          "relations": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "type",
+                "a",
+                "b"
+              ],
+              "properties": {
+                "type": {
+                  "type": "string",
+                  "enum": [
+                    "parent",
+                    "spouse"
+                  ]
+                },
+                "a": {
+                  "type": "string",
+                  "description": "For parent: the id of the parent"
+                },
+                "b": {
+                  "type": "string",
+                  "description": "For parent: the id of the child"
+                }
+              }
+            }
+          },
+          "source": {
+            "type": "string",
+            "description": "The source for everyone without one of their own"
+          },
+          "me": {
+            "type": "string",
+            "description": "The id of the person the family belongs to"
+          },
+          "draft": {
+            "type": "string",
+            "description": "The code from an earlier upload that this adds to or corrects"
+          },
+          "gedcom": {
+            "type": "string",
+            "description": "The text of a GEDCOM file, in place of people and relations"
+          }
+        }
+      },
+      "FamilyMember": {
+        "type": "object",
+        "required": [
+          "id",
+          "name"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Your own short id, such as p1"
+          },
+          "name": {
+            "type": "string",
+            "description": "Given names, then family name"
+          },
+          "sex": {
+            "type": "string",
+            "enum": [
+              "M",
+              "F",
+              "U"
+            ]
+          },
+          "birthDate": {
+            "type": "string",
+            "description": "With the month as a word: 9 March 1931, March 1931, 1931 or about 1931"
+          },
+          "birthPlace": {
+            "type": "string"
+          },
+          "deathDate": {
+            "type": "string"
+          },
+          "deathPlace": {
+            "type": "string"
+          },
+          "deceased": {
+            "type": "boolean",
+            "description": "True when the person has died but the date is not known. Otherwise someone born in the last 110 years is treated as living and hidden"
+          },
+          "occupation": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string",
+            "description": "One or two neutral sentences"
+          },
+          "source": {
+            "type": "string",
+            "description": "Where the details come from: a document, a record with its number, a web address, or family knowledge. Published with the person, so it should not name anyone who is living"
+          },
+          "humanTreeId": {
+            "type": "integer",
+            "description": "The number of the public entry for the same person, once confirmed"
+          },
+          "unsure": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "field": {
+                  "type": "string",
+                  "enum": [
+                    "name",
+                    "sex",
+                    "birthDate",
+                    "deathDate",
+                    "birthPlace",
+                    "deathPlace",
+                    "occupation",
+                    "relatives"
+                  ]
+                },
+                "why": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

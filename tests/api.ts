@@ -1,0 +1,55 @@
+/** Checks the open API, the MCP server and the links for uploads against a running server: node --import tsx tests/api.ts http://localhost:5181 */
+import assert from 'node:assert/strict'
+import { EXAMPLE } from '../shared/prompts.ts'
+import spec from '../shared/openapi.json' with { type: 'json' }
+const base = process.argv[2] ?? 'http://localhost:5181', V = base + '/api/v1'
+const get = async (p: string, o: RequestInit = {}) => { const r = await fetch(p.startsWith('http') ? p : V + p, o); const t = await r.text(); let j: any = null; try { j = JSON.parse(t) } catch { /* not JSON */ } return { s: r.status, t, j, h: r.headers } }
+const post = (p: string, b: unknown, h = {}) => get(p, { method: 'POST', headers: { 'content-type': 'application/json', ...h }, body: JSON.stringify(b) })
+const said = (x: string) => console.log('ok  ' + x)
+
+// reading
+const root = await get(V); assert.equal(root.s, 200); assert.equal(root.h.get('access-control-allow-origin'), '*')
+assert.deepEqual((await get('/openapi.json')).j, spec)
+const found = await get('/search?q=charles+darwin+1809'); assert.equal(found.s, 200); const list = found.j.people ?? found.j.results, him = list[0]; assert.match(him.name, /Darwin/)
+const p = await get(`/people/${him.id}`); assert.equal(p.s, 200); assert.equal(p.j.id, him.id); assert.match(p.j.url, /\/person\/\d+$/); if (p.j.wikipedia) assert.match(p.j.wikipedia, /^https:\/\/\w+\.wikipedia\.org\/wiki\/[^:]+$/)
+for (const [k, v] of Object.entries(spec.paths)) if ('get' in (v as object) && k.includes('/people/{id}')) { const r = await get(k.replace(/^\/api\/v1/, '').replace('{id}', him.id)); assert.equal(r.s, 200, k) }
+assert.match((await get(`/people/${him.id}/tree?up=1&format=gedcom`)).t, /^0 HEAD/)
+assert.equal((await get('/people/999999999')).s, 404); assert.equal((await get('/people/abc')).s, 404); assert.equal((await get('/nothing')).s, 404)
+said('people, search, trees and errors')
+
+// uploading
+const up = await post('/families', EXAMPLE); assert.equal(up.s, 200, up.t); assert.equal(up.j.people, 3); assert.equal(up.j.relationships, 3); assert.equal(up.j.mayBeLiving, 1); assert.equal(up.j.check.length, 1)
+const code = up.j.draft as string, open = (c: string) => get(base + '/api/drafts', { headers: { 'x-draft': c } })
+const d = await open(code); assert.equal(d.s, 200); assert.equal(d.j.people.length, 3); assert.equal(d.j.me, 'p1'); assert.match(d.h.get('cache-control') ?? '', /no-store|private/)
+assert.equal((await open(code.slice(0, -1) + (code.endsWith('A') ? 'B' : 'A'))).s, 404); assert.equal((await open('x')).s, 404)
+const more = await post('/families', { draft: up.j.url, people: [{ id: 'p2', name: 'Erik Olav Berg', sex: 'M' }, { id: 'p4', name: 'Olav Berg' }], relations: [{ type: 'parent', a: 'p4', b: 'p2' }] }); assert.equal(more.s, 200, more.t); assert.equal(more.j.draft, code); assert.equal(more.j.people, 4)
+assert.ok((await open(code)).j.people.some((x: any) => x.name === 'Erik Olav Berg'))
+assert.equal((await get(base + '/api/drafts', { method: 'DELETE', headers: { 'x-draft': code } })).s < 300, true); assert.equal((await open(code)).s, 404)
+for (const bad of [{}, { people: [] }, { people: [{ id: 'a' }] }, { gedcom: 'not one' }]) assert.equal((await post('/families', bad)).s, 400, JSON.stringify(bad))
+const ged = await post('/families', { title: 'File', gedcom: '0 HEAD\n1 GEDC\n2 VERS 5.5.1\n0 @I1@ INDI\n1 NAME Olav /Berg/\n1 SEX M\n0 TRLR' }); assert.equal(ged.s, 200, ged.t); assert.equal(ged.j.people, 1); await get(base + '/api/drafts', { method: 'DELETE', headers: { 'x-draft': ged.j.draft } })
+said('uploads wait behind their link, can be added to, and disappear')
+const same = await post('/matches', { people: [{ id: 'a', name: him.name, sex: 'M', birthDate: '12 February 1809', deathDate: '19 April 1882' }, { id: 'b', name: 'Living Example', birthDate: '1999' }] }); assert.equal(same.s, 200, same.t); assert.ok(JSON.stringify(same.j).includes(String(him.id))); said('matches')
+
+// MCP, for the clients of both kinds
+const accept = { accept: 'application/json, text/event-stream' }, body = (t: string) => JSON.parse(t.startsWith('{') ? t : t.split('\n').find(l => l.startsWith('data:'))!.slice(5))
+const mcp = async (method: string, params: object = {}, h = {}) => { const r = await post(base + '/mcp', { jsonrpc: '2.0', id: 1, method, params }, { ...accept, ...h }); assert.equal(r.s, 200, `${method}: ${r.t}`); return body(r.t) }
+const init = await mcp('initialize', { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'test', version: '1' } }); assert.equal(init.result.protocolVersion, '2025-06-18'); assert.ok(init.result.instructions)
+const old = { 'mcp-protocol-version': '2025-06-18' }, tools = (await mcp('tools/list', {}, old)).result.tools; assert.deepEqual(tools.map((t: any) => t.name).sort(), ['find_matches', 'find_relationship', 'get_family_tree', 'get_person', 'search_people', 'upload_family']); for (const t of tools) assert.ok(t.title ?? t.annotations?.title)
+const call = async (name: string, args: object) => (await mcp('tools/call', { name, arguments: args }, old)).result
+assert.match((await call('search_people', { query: 'charles darwin 1809' })).content[0].text, /Darwin/)
+const sent = await call('upload_family', EXAMPLE); assert.ok(!sent.isError, sent.content[0].text); const link = sent.content[0].text.match(/draft=([\w-]{32})/)![1]; assert.equal((await open(link)).s, 200); await get(base + '/api/drafts', { method: 'DELETE', headers: { 'x-draft': link } })
+assert.equal((await call('upload_family', { people: [] })).isError, true)
+const NEW = '2026-07-28', meta = { _meta: { 'io.modelcontextprotocol/protocolVersion': NEW, 'io.modelcontextprotocol/clientInfo': { name: 'test', version: '1' }, 'io.modelcontextprotocol/clientCapabilities': {} } }
+const disc = await mcp('server/discover', meta, { 'mcp-protocol-version': NEW, 'mcp-method': 'server/discover' }); assert.ok(disc.result.supportedVersions.includes(NEW))
+assert.equal((await get(base + '/mcp', { headers: { accept: 'text/event-stream' } })).s, 405)
+said('MCP')
+
+// what is published shows its source, and living people stay hidden whoever asks
+const { token } = (await post(base + '/api/contributor', { name: 'Flow test' })).j, me = { 'x-contributor': token }, name = 'Zebulon Testperson' // nobody real
+const done = await post(base + '/api/family', { people: [{ key: 'a', name, sex: 'M', birthDate: '1930', deathDate: '1990', cite: 'Church book, page 12' }, { key: 'b', name: 'Hidden Testperson', birthDate: '1965', cite: 'Told by Hidden Testperson' }], links: [{ type: 'P', a: 'a', b: 'b' }] }, me); assert.equal(done.s, 200, done.t)
+const a = await get(`/people/${done.j.ids.a}`), all = [a, await get(`/people/${done.j.ids.a}`, { headers: me }), await get(`/people/${done.j.ids.b}`, { headers: me }), await get(`/people?ids=${done.j.ids.a},${done.j.ids.b}`, { headers: me }), await get(`/people/${done.j.ids.b}/tree`, { headers: me }), await get(`/people/${done.j.ids.b}/tree?format=gedcom`), await get(`/relationship?from=${done.j.ids.a}&to=${done.j.ids.b}`, { headers: me }), await get('/search?q=hidden+testperson', { headers: me })]
+assert.equal(a.j.source.citation, 'Church book, page 12'); assert.equal(a.j.source.name, 'Human Tree contributors'); assert.equal(a.j.children[0].name, 'Private person'); assert.equal(a.j.children[0].linkSource, 'Human Tree contributors')
+for (const r of all) assert.ok(!/Hidden Testperson|1965/.test(r.t), r.t.slice(0, 400))
+assert.ok(!JSON.stringify(await call('get_person', { id: done.j.ids.b })).includes('Hidden Testperson'))
+const mine = (await get(base + '/api/changes?me=1', { headers: me })).j.find((c: any) => c.who === 'Flow test' && c.canRevert); assert.equal((await post(base + `/api/revert/${mine.id}`, {}, me)).s, 200); assert.equal((await get(`/people/${done.j.ids.a}`)).s, 404)
+said('sources are shown and living people are hidden')

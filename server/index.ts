@@ -18,20 +18,22 @@ import { waitUntil } from '@vercel/functions'
 import { AUTO, actor, flip, JOINING, look, on, round, setMeta, status } from './upkeep.ts'
 import { inWords, type Because } from './judge.ts'
 import { refresh } from './wikidata.ts'
+import { dropDraft, keepFamily, openDraft, tidyDrafts } from './drafts.ts'
+import { openApi } from './api.ts'
 import { Nearby, type View } from './nearby.ts'
 import { allow, allowOne, paused, visitor, type Me } from './safety.ts'
 import { legs, phrase, type Sex } from '../shared/kinship.ts'
 import type { Start } from '../scripts/graph-file.ts'
 import type { Card, Rel, Tree, TreeNode } from '../shared/types.ts'
 
-if (!HOSTED) for (const f of ['trees', 'safety', 'upkeep']) await q(readFileSync(new URL(`../db/${f}.sql`, import.meta.url), 'utf8')) // safe to repeat
+if (!HOSTED) for (const f of ['trees', 'safety', 'upkeep', 'drafts']) await q(readFileSync(new URL(`../db/${f}.sql`, import.meta.url), 'utf8')) // safe to repeat
 export const app = Fastify({ bodyLimit: 40 << 20 })
 /** Online, the graph starts from a file made with the database, then takes in every change recorded since. */
 let g!: Graph; if (!HOSTED) { startAfter(Number((await one('select coalesce(max(id),0) n from revision'))!.n)); g = await Graph.load(); g.joinEdited() }
 const opened = HOSTED ? new Promise<void>((ok, no) => { const t = Date.now(), w = new Worker(new URL('./open-graph.mjs', import.meta.url), { workerData: DATA + '/graph.bin' }); w.once('message', f => { g = Graph.from(f); console.log(`graph ready in ${Date.now() - t} ms`); ok() }); w.once('error', no) }) : Promise.resolve()
 opened.catch(e => { console.error(e); process.exit(1) })
 /** These read only the database, so they never wait for the graph. */
-const EARLY = new Set(['search', 'cards', 'me', 'contributor', 'read', 'changes', 'trees', 'warm', 'flagged', 'person/:id/history', 'requests', 'admin', 'admin/contributors', 'admin/requests', 'admin/upkeep', 'upkeep/run'].map(x => '/api/' + x))
+const EARLY = new Set(['search', 'cards', 'me', 'contributor', 'read', 'changes', 'trees', 'warm', 'flagged', 'person/:id/history', 'requests', 'admin', 'admin/contributors', 'admin/requests', 'admin/upkeep', 'upkeep/run', 'drafts', 'v1', 'v1/openapi.json', 'v1/search', 'v1/people', 'v1/families'].map(x => '/api/' + x).concat('/mcp'))
 /** These answer at once with the family alone, marked `partial`, and in full once the graph is open. */
 const SOON = new Set(['/api/person/:id', '/api/tree/:id'])
 app.addContentTypeParser('text/plain', { parseAs: 'string' }, (_r, b, d) => d(null, b))
@@ -46,14 +48,18 @@ const need = async (r: any): Promise<Me> => { const c = await holder(r); if (!c.
 const address = (r: any) => (HOSTED || process.env.TRUST_FORWARDED ? String(r.headers['x-forwarded-for'] ?? '').split(',')[0].trim() : '') || r.ip
 if (HOSTED) {
   useCache(app)
-  const posts = new Map<string, number[]>()
+  const seen = new Map<string, { n: number; since: number }>()
   app.addHook('preHandler', async (r: any) => {
-    if (r.method !== 'GET') { const a = address(r), t = Date.now(), mine = (posts.get(a) ?? []).filter(x => t - x < 3_600_000); if (mine.length >= 400) throw fail(429, 'Too many requests. Try again later.'); posts.set(a, [...mine, t]) }
+    // Claude and ChatGPT ask on behalf of many people from a few addresses, so the open API allows more than the site itself
+    const open = /^\/(api\/v1|mcp)(\/|$)/.test(r.routeOptions?.url ?? '')
+    if (open || r.method !== 'GET') { const k = `${open}${address(r)}`, t = Date.now(); let c = seen.get(k); if (!c || t - c.since > 3_600_000) { if (seen.size > 20_000) seen.clear(); seen.set(k, c = { n: 0, since: t }) } if (++c.n > (open ? 6000 : 400)) throw fail(429, 'Too many requests. Try again later.') }
     if (EARLY.has(r.routeOptions?.url)) return
     if (!g && r.method === 'GET' && SOON.has(r.routeOptions?.url)) return
-    await opened; if (await catchUp(g)) stats = null // always up to date, because the answer may be kept for everyone
+    await upToDate()
   })
 }
+/** Online, waits until the graph is open and takes in what has changed, because the answer may be kept for everyone. */
+async function upToDate() { if (HOSTED) { await opened; if (await catchUp(g)) stats = null } }
 const YEAR = new Date().getFullYear()
 const real = async (id: number) => { for (let i = 0; i < 9; i++) { const r = await one('select merged_into m from person where id=$1', [id]); if (!r) throw fail(404, 'No entry exists with this number'); if (!r.m) return id; id = r.m } return id }
 
@@ -102,13 +108,15 @@ async function person(id: number, me: number | null, full = true) {
   const { par, sp, ch, sib } = near1 ? await near1.settle(kin) : kin()
   const near = full && !c.private && whole ? g.nearest(id, 6) : []
   const m = await rows([...par, ...sp, ...ch, ...sib, ...near.map(n => n.id)])
-  const ls = await q('select id, type, a, b, status from link where (a=$1 or b=$1)', [id]); const st = new Map<string, any>(); for (const l of ls) st.set(`${l.type}${l.a === id ? l.b : l.a}`, l)
-  const rel = (ids: Iterable<number>, t: string): Rel[] => [...ids].map(i => m.get(i)).filter(Boolean).map(x => { const l = st.get(t + x.id); return { ...card(x, me), status: l?.status ?? 'recorded', linkId: l?.id } }).sort(byYear)
+  const ls = await q('select id, type, a, b, status, source from link where (a=$1 or b=$1)', [id]); const st = new Map<string, any>(); for (const l of ls) st.set(`${l.type}${l.a === id ? l.b : l.a}`, l)
+  const rel = (ids: Iterable<number>, t: string): Rel[] => [...ids].map(i => m.get(i)).filter(Boolean).map(x => { const l = st.get(t + x.id); return { ...card(x, me), status: l?.status ?? 'recorded', linkId: l?.id, linkSource: l?.source } }).sort(byYear)
   const flags = await q(`select id, reason, case when a=$1 then b else a end other from link where status='disputed' and (a=$1 or b=$1)`, [id]), fr = await rows(flags.map(f => f.other))
+  // records of the same person in other sources, which were merged into this one
+  const also = c.private ? [] : await q('select source, ext_id from person where merged_into=$1 and not withheld and ext_id is not null order by id limit 20', [id])
   const mt = full ? (await one(`select count(*)::int n from match where status='open' and (a=$1 or b=$1)`, [id]))!.n : 0
   const comp = v.component(id)
   return {
-    ...(whole ? {} : { partial: true }), ...c, extId: c.private ? null : r.ext_id, birthPlace: c.private ? null : r.birth_place, deathPlace: c.private ? null : r.death_place, occupation: c.private ? null : r.occupation, wikiTitle: c.private ? null : r.wiki_title,
+    ...(whole ? {} : { partial: true }), ...c, extId: c.private ? null : r.ext_id, birthPlace: c.private ? null : r.birth_place, deathPlace: c.private ? null : r.death_place, occupation: c.private ? null : r.occupation, wikiTitle: c.private ? null : r.wiki_title, cite: c.private ? null : r.cite, also: also.map(x => ({ source: x.source, extId: x.ext_id })),
     angle: v.angle[r.id], records: r.records, component: comp, familySize: v.familySize(id, comp),
     family: { parents: rel(par, 'P'), spouses: rel(sp, 'S'), children: rel(ch, 'P'), siblings: rel(sib, 'B') },
     nearest: near.map(n => ({ steps: n.steps, person: card(m.get(n.id), me) })), flags: flags.map(f => ({ id: f.id, reason: f.reason, other: card(fr.get(f.other), me) })), matches: mt,
@@ -117,8 +125,9 @@ async function person(id: number, me: number | null, full = true) {
 app.get('/api/person/:id', async (r: any) => { const me = await who(r); return person(await real(num(r.params.id)), me?.id ?? null) })
 app.get('/api/person/:id/history', async (r: any) => changes(num(r.params.id)))
 
-app.get('/api/tree/:id', async (r: any): Promise<Tree> => {
-  const me = await who(r), root = await real(num(r.params.id)), up = Math.min(+(r.query.up ?? 3), 6), down = Math.min(+(r.query.down ?? 2), 4)
+app.get('/api/tree/:id', async (r: any) => treeOf(num(r.params.id), await who(r), r.query))
+async function treeOf(id: number, me: { id: number } | null, query: { up?: unknown; down?: unknown; siblings?: unknown }): Promise<Tree> {
+  const root = await real(id), up = Math.min(+(query.up ?? 3), 6), down = Math.min(+(query.down ?? 2), 4)
   const whole = !!g, near = whole ? null : new Nearby(), v: View = near ?? g, CAP = 420
   const gather = () => {
   const gen = new Map<number, number>([[root, 0]])
@@ -127,9 +136,9 @@ app.get('/api/tree/:id', async (r: any): Promise<Tree> => {
   f = [root]
   for (let d = 1; d <= down; d++) { const nx: number[] = []; for (const x of f) for (const c of v.of(x, CHILD)) if (!gen.has(c) && gen.size < CAP) { gen.set(c, d); nx.push(c) } f = nx }
   for (const [x, d] of [...gen]) if (d >= 0) for (const s of v.of(x, SPOUSE)) if (!gen.has(s) && gen.size < CAP) gen.set(s, d)
-  if (r.query.siblings !== '0') for (const p of v.of(root, PARENT)) for (const s of v.of(p, CHILD)) if (!gen.has(s) && gen.size < CAP) gen.set(s, 0)
+  if (query.siblings !== '0') for (const p of v.of(root, PARENT)) for (const s of v.of(p, CHILD)) if (!gen.has(s) && gen.size < CAP) gen.set(s, 0)
   // the other parent of each half-brother or half-sister, so the tree can say which marriage they came from
-  if (r.query.siblings !== '0') for (const [x, d] of [...gen]) if (d === 0 && x !== root) for (const p of v.of(x, PARENT)) if (!gen.has(p) && gen.size < CAP + 40) gen.set(p, -1)
+  if (query.siblings !== '0') for (const [x, d] of [...gen]) if (d === 0 && x !== root) for (const p of v.of(x, PARENT)) if (!gen.has(p) && gen.size < CAP + 40) gen.set(p, -1)
   for (const x of gen.keys()) v.of(x, PARENT) // so that everyone's other relatives can be counted
   return gen
   }
@@ -138,11 +147,12 @@ app.get('/api/tree/:id', async (r: any): Promise<Tree> => {
   for (const [x, d] of gen) { const row = m.get(x); if (!row) continue; const hid = (k: number) => v.of(x, k).filter(y => !gen.has(y)).length; nodes.push({ ...card(row, me?.id), gen: d, reach: d <= 0 ? v.reach(x) : 0, angle: v.angle[x], more: { up: hid(PARENT), down: hid(CHILD), spouse: hid(SPOUSE) } }) }
   const ls = await q('select type,a,b,status from link where a=any($1) and b=any($1) and status<>\'disputed\'', [[...gen.keys()]])
   return { ...(whole ? {} : { partial: true as const }), root, nodes, parents: ls.filter(l => l.type === 'P').map(l => [l.a, l.b, l.status]), spouses: ls.filter(l => l.type === 'S').map(l => [l.a, l.b, l.status]) }
-})
+}
 
 async function chain(ids: number[], me: number | null) { return (await cards(ids, me)).map((c, i) => ({ ...c, angle: g.angle[ids[i]] })) }
-app.get('/api/path', async (r: any) => {
-  const me = await who(r), a = await real(num(r.query.a)), b = await real(num(r.query.b)), t = performance.now()
+app.get('/api/path', async (r: any) => pathOf(num(r.query.a), num(r.query.b), await who(r)))
+async function pathOf(from: number, to: number, me: { id: number } | null) {
+  const a = await real(from), b = await real(to), t = performance.now()
   const p = g.path(a, b), bl = g.blood(a, b), ms = performance.now() - t
   const [ca, cb] = await cards([a, b], me?.id)
   if (!p) { return { found: false, a: ca, b: cb ?? ca, ms, visited: 0, sizeA: g.familySize(a), sizeB: g.familySize(b) } }
@@ -155,7 +165,7 @@ app.get('/api/path', async (r: any) => {
     found: true, a: ca, b: cb ?? ca, ms, visited: p.visited, chain: { people: await chain(p.ids, me?.id ?? null), steps: p.steps, words: way && way.l.length <= 3 ? way.words : undefined },
     blood: bl ? { people: await chain(bl.ids, me?.id ?? null), steps: bl.steps, ancestor: bl.ancestor, words: (await named(bl.ids, bl.steps)).words || 'the same person' } : null,
   }
-})
+}
 app.get('/api/islands', async (r: any) => { // well-known people nobody has connected yet
   const x = start ? await q(`select ${COLS} from person where id=any($1) and not hidden and merged_into is null order by fame desc, id`, [start.islands]) : await q(`select ${COLS} from person where fame>=90 and component<>1 and not hidden and merged_into is null order by fame desc, id limit 200`)
   return x.filter(p => g.component(p.id) !== 1).slice(0, +(r.query.limit ?? 12)).map(p => ({ ...card(p), familySize: 0 }))
@@ -184,15 +194,15 @@ function check(revision: number | null | undefined) {
   const work = (async () => { try { if (await on() && await look(revision)) { stats = null; if (HOSTED) await clear(); else await catchUp(g) } } catch (e) { console.error('not checked:', revision, (e as Error).message) } })()
   if (HOSTED) waitUntil(work)
 }
-type In = { key: string; existing?: number; name?: string; sex?: string; birthDate?: string | null; deathDate?: string | null; birthPlace?: string | null; deathPlace?: string | null; occupation?: string | null; description?: string | null; deceased?: boolean; self?: boolean; hide?: boolean }
+type In = { key: string; existing?: number; name?: string; sex?: string; birthDate?: string | null; deathDate?: string | null; birthPlace?: string | null; deathPlace?: string | null; occupation?: string | null; description?: string | null; cite?: string | null; deceased?: boolean; self?: boolean; hide?: boolean }
 const clean = (s: unknown, n = 200) => { const t = String(s ?? '').trim().slice(0, n); return t || null }
 export const cleanDate = (s: unknown) => { const r = readDate(clean(s, 40)); if (r.error) throw fail(400, r.error); if (r.choices) throw fail(400, `"${s}" could be ${r.choices.join(' or ')}. Enter the month as a word.`); return r.value ?? null }
 async function insertPerson(db: any, d: In, me: number) {
   const bd = cleanDate(d.birthDate), dd = cleanDate(d.deathDate), by = yearOf(bd), dy = yearOf(dd), name = clean(d.name, 160); if (!name) throw fail(400, 'A full or partial name is required')
   if (by && dy && dy < by) throw fail(400, `The death date of ${name} is before the birth date`)
   const living = mayBeLiving({ birthYear: by, deathYear: dy, deceased: d.deceased }), withheld = d.hide === true
-  const r = (await db.query(`insert into person(source,name,sex,birth_year,birth_date,death_year,death_date,birth_place,death_place,occupation,description,est_year,living,hidden,withheld,created_by)
-    values('community',$1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$3,$11,$12,$13,$14) returning id`, [name, ['M', 'F'].includes(d.sex ?? '') ? d.sex : 'U', by, bd, dy, dd, clean(d.birthPlace), clean(d.deathPlace), clean(d.occupation), clean(d.description, 600), living, living || withheld, withheld, me])).rows[0]
+  const r = (await db.query(`insert into person(source,name,sex,birth_year,birth_date,death_year,death_date,birth_place,death_place,occupation,description,est_year,living,hidden,withheld,created_by,cite)
+    values('community',$1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$3,$11,$12,$13,$14,$15) returning id`, [name, ['M', 'F'].includes(d.sex ?? '') ? d.sex : 'U', by, bd, dy, dd, clean(d.birthPlace), clean(d.deathPlace), clean(d.occupation), clean(d.description, 600), living, living || withheld, withheld, me, clean(d.cite, 300)])).rows[0]
   return { id: r.id as number, est: by, hidden: living || withheld, name }
 }
 const checkParent = async (db: any, a: number, b: number) => {
@@ -245,7 +255,7 @@ app.post('/api/gain', async (r: any) => {
 // ---------- family trees kept by one contributor ----------
 // A private tree lives only in this table. Nothing in it reaches the person, link or search tables until its owner publishes it.
 const own = async (r: any) => { const me = await holder(r), t = await one(`select t.*, coalesce(not v.reverted, false) public, v.after from tree t left join revision v on v.id=t.revision_id where t.id=$1 and t.contributor_id=$2`, [Number(r.params.id) || 0, me.id]); if (!t) throw fail(404, 'No such tree exists, or it belongs to another contributor'); return { me, t } }
-const FIELDS = ['key', 'name', 'sex', 'birthDate', 'deathDate', 'birthPlace', 'deathPlace', 'occupation', 'description', 'deceased', 'hide', 'existing', 'no', 'unsure'] as const
+const FIELDS = ['key', 'name', 'sex', 'birthDate', 'deathDate', 'birthPlace', 'deathPlace', 'occupation', 'description', 'cite', 'deceased', 'hide', 'existing', 'no', 'unsure'] as const
 function tidy(b: any): Draft {
   if (!Array.isArray(b?.people) || !b.people.length) throw fail(400, 'No people were entered'); if (b.people.length > 20_000) throw fail(400, 'The limit is 20,000 people per tree. Larger files must be divided.')
   const people = b.people.map((p: any) => { const o: any = {}; for (const k of FIELDS) if (p?.[k] != null && p[k] !== '') o[k] = p[k]; o.key = String(o.key); o.name = clean(o.name, 160); if (!o.name) throw fail(400, 'A full or partial name is required'); o.birthDate = cleanDate(o.birthDate); o.deathDate = cleanDate(o.deathDate); return o }), has = new Set(people.map((p: any) => p.key))
@@ -419,7 +429,7 @@ app.post('/api/admin/pause', async (r: any) => { await boss(r); await q(`insert 
 app.get('/api/admin/upkeep', async (r: any) => { await boss(r); return status() })
 app.post('/api/admin/upkeep', async (r: any) => { await boss(r); await setMeta('upkeep', r.body?.on === true); return { ok: true } })
 /** The daily round, started by the host's timer. It needs no secret: it runs at most once in 20 hours whoever asks, and does only what it would have done anyway. */
-app.get('/api/upkeep/run', async () => { const x = await round(HOSTED ? 200_000 : 60_000, refresh); if ('looked' in x) { stats = null; if (HOSTED) await clear(); else await catchUp(g) } return { ran: 'looked' in x } })
+app.get('/api/upkeep/run', async () => { await tidyDrafts(); const x = await round(HOSTED ? 200_000 : 60_000, refresh); if ('looked' in x) { stats = null; if (HOSTED) await clear(); else await catchUp(g) } return { ran: 'looked' in x } })
 app.get('/api/admin/requests', async (r: any) => { await boss(r); return q(`select r.id, r.kind, r.relation, r.message, r.email, r.status, r.created_at at, r.contributor_id contributor, c.name who, c.role, p.id person, p.name, p.withheld from request r left join contributor c on c.id=r.contributor_id left join person p on p.id=r.person_id order by (r.status='open') desc, r.id desc limit 200`) })
 app.post('/api/admin/requests/:id', async (r: any) => { const me = await boss(r), s = r.body?.status; if (!['open', 'done', 'declined'].includes(s)) throw fail(400, 'Select a status'); await q(`update request set status=$2, handled_by=$3, handled_at=now(), email=case when $2='open' then email end where id=$1`, [Number(r.params.id) || 0, s, me.id]); return { ok: true } })
 /** Hides an entry, shows it again, or erases its details for good. Records merged into it are treated the same way. */
@@ -437,10 +447,17 @@ app.post('/api/admin/person/:id', async (r: any) => {
     await q(`update revision set summary='Removed details', before=null, after=null, reverted=true where action='edit' and person_id=any($1)`, [ids])
     for (const nm of names) await q(`update revision set summary=replace(summary,$2,'a private person') where person_id=any($1) or before->'people' @> any(select to_jsonb(x) from unnest($1::int[]) x)`, [ids, nm])
     await q('delete from match where a=any($1) or b=any($1)', [ids])
-    await q(`update person set name='Removed', sex='U', birth_year=null, birth_date=null, death_year=null, death_date=null, birth_place=null, death_place=null, occupation=null, description=null, image=null, wiki_title=null, fame=0, records=0, est_year=null, withheld=true, hidden=true, living=true, created_by=null, ext_id='removed-'||id where id=any($1)`, [ids]); for (const x of ids) { g.hidden[x] = 1; g.fame[x] = 0 }
+    await q(`update person set name='Removed', sex='U', birth_year=null, birth_date=null, death_year=null, death_date=null, birth_place=null, death_place=null, occupation=null, description=null, cite=null, image=null, wiki_title=null, fame=0, records=0, est_year=null, withheld=true, hidden=true, living=true, created_by=null, ext_id='removed-'||id where id=any($1)`, [ids]); for (const x of ids) { g.hidden[x] = 1; g.fame[x] = 0 }
     await q(`update revision set before=before-'was' where action='hide' and person_id=$1`, [id]); await q(`insert into revision(person_id,contributor_id,action,summary,before) values($1,$2,'hide','Erased an entry',$3)`, [id, me.id, { people: ids, pairs: [] }])
   } else throw fail(400, 'Select what to do')
   stats = null; return { ok: true }
+})
+// ---------- families prepared by a person's own AI, and the open API ----------
+app.get('/api/drafts', async (r: any, rep) => { rep.header('cache-control', 'private, no-store'); return openDraft(r.headers['x-draft']) })
+app.delete('/api/drafts', async (r: any) => { await dropDraft(r.headers['x-draft']); return { ok: true } })
+openApi(app, {
+  ready: upToDate, id: num, stats: async () => { if (!stats) await count(); return stats }, person: async id => person(await real(id), null), tree: (id, up, down) => treeOf(id, null, { up, down }), path: (a, b) => pathOf(a, b, null),
+  search: (text, limit) => search(text, null, { limit }), compare: people => compare(people as In[], null), family: (body, r) => keepFamily(body, visitor(address(r))),
 })
 app.setErrorHandler((e: any, _r, rep) => { const c = e.statusCode ?? 500; if (c >= 500) console.error(e); rep.code(c).send({ error: c >= 500 ? 'An internal error occurred. Try again.' : e.message }) })
 if (!HOSTED) { const port = Number(process.env.API_PORT ?? 5181); await app.listen({ port, host: '127.0.0.1' }); console.log(`api on http://localhost:${port}`) }

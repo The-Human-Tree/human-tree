@@ -9,6 +9,8 @@ create table if not exists tree (
 create index if not exists tree_contributor on tree(contributor_id);
 -- Someone who has died but whose details the contributor chose to keep private.
 alter table person add column if not exists withheld boolean not null default false;
+-- Where a contributor says the details come from, such as a certificate or a web address.
+alter table person add column if not exists cite text;
 
 -- What reading documents has cost, so that spending stops at a limit. Holds no documents and no addresses.
 create table if not exists reading (

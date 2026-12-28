@@ -1,0 +1,82 @@
+/** The open API at /api/v1 and the MCP server at /mcp. Both give the same answers, and only what any visitor to the site may see: nobody is signed in here. */
+import type { FastifyInstance } from 'fastify'
+import type { Card, Person, PathResult, Stats, Tree } from '../shared/types.ts'
+import { gedcom, type TreePerson } from '../shared/tree.ts'
+import spec from '../shared/openapi.json' with { type: 'json' }
+import { recordOf, SOURCES } from '../shared/sources.ts'
+import { cards, rows, type Row } from './people.ts'
+import { talk } from './mcp.ts'
+const SITE = 'https://thehumantree.org', API = SITE + '/api/v1'
+const fail = (code: number, msg: string) => Object.assign(new Error(msg), { statusCode: code })
+type Hit = Card & { place?: string | null }
+export type Tools = {
+  ready: () => Promise<void>; id: (x: unknown) => number; stats: () => Promise<Stats>; person: (id: number) => Promise<unknown>; tree: (id: number, up: number, down: number) => Promise<Tree>; path: (a: number, b: number) => Promise<unknown>
+  search: (text: string, limit: number) => Promise<Hit[]>; compare: (people: object[]) => Promise<{ matches: Record<string, { person: Card; place: string | null; score: number; why: { ok: boolean; text: string }[] }[]>; checked: number }>; family: (body: unknown, r: unknown) => Promise<object>
+}
+/** Where a record comes from: its source, the license, and the original record if it has an address. */
+const origin = (source: string, ext?: string | null) => { const s = SOURCES[source]; return trim({ name: s?.name ?? source, license: s?.license, url: recordOf(source, ext) }) }
+const about = (source: string) => { const s = SOURCES[source]; return s ? { name: s.name, about: s.about, license: s.license, licenseUrl: s.licenseUrl, url: s.url } : { name: source } }
+const cited = (source: string, r: Row) => [SOURCES[source]?.name ?? source, recordOf(source, r.ext_id) ?? r.cite].filter(Boolean).join(', ')
+/** Leaves out whatever is empty, so that answers stay short. */
+const trim = <T extends object>(o: T) => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== null && v !== undefined && v !== '' && !(Array.isArray(v) && !v.length))) as Partial<T>
+const links = (id: number) => ({ url: `${SITE}/person/${id}`, details: `${API}/people/${id}` })
+/** One person as the API shows them. The card has already been masked, and decides what else may be read from the row. */
+function show(c: Card & { place?: string | null }, r?: Row) {
+  if (c.private) return { id: c.id, name: 'Private person', private: true, ...links(c.id) }
+  return trim({
+    id: c.id, name: c.name, sex: c.sex === 'U' ? null : c.sex, birthDate: c.born, deathDate: c.died, estimatedBirthYear: c.born ? null : c.est, birthPlace: r?.birth_place ?? c.place, deathPlace: r?.death_place, occupation: r?.occupation, description: c.description === r?.occupation ? null : c.description,
+    mayBeLiving: c.living || null, wikipedia: r?.wiki_title,
+    source: r ? { ...origin(c.source, r.ext_id), ...(r.cite ? { citation: r.cite } : {}) } : null, ...links(c.id),
+  })
+}
+const many = async (list: (Card & { place?: string | null })[]) => { const m = await rows(list.filter(c => !c.private).map(c => c.id)); return list.map(c => show(c, m.get(c.id))) }
+const within = (x: unknown, least: number, most: number, or: number) => { const n = Number(x ?? or); return Number.isFinite(n) ? Math.min(most, Math.max(least, Math.round(n))) : or }
+const word = (step: number, sex: string) => (({ 1: ['father', 'mother', 'parent'], 2: ['son', 'daughter', 'child'], 3: ['husband', 'wife', 'spouse'], 4: ['brother', 'sister', 'sibling'] }) as Record<number, string[]>)[step][sex === 'M' ? 0 : sex === 'F' ? 1 : 2]
+export type Answers = ReturnType<typeof answers>
+export const answers = (t: Tools) => ({
+  async search(q: unknown, limit?: unknown) { const text = String(q ?? '').trim().slice(0, 120); if (!text) throw fail(400, 'A name is required, such as q=Charles Darwin 1809'); return { people: await many(await t.search(text, within(limit, 1, 40, 10))) } },
+  async person(id: unknown) {
+    await t.ready(); const p = await t.person(t.id(id)) as Person, near = async (l: Person['family']['parents']) => (await many(l)).map((x, i) => ({ ...x, link: l[i].status, linkSource: SOURCES[l[i].linkSource ?? '']?.name }))
+    return trim({ ...show(p, (await rows([p.id])).get(p.id)), parents: await near(p.family.parents), spouses: await near(p.family.spouses), children: await near(p.family.children), siblings: await near(p.family.siblings), otherSources: p.also?.map(x => origin(x.source, x.extId)), connectedFamilySize: p.familySize, nearestNotablePeople: p.nearest.map(n => ({ steps: n.steps, ...show(n.person) })), possibleDuplicates: p.matches || null, disputedRelatives: p.flags.map(f => ({ ...show(f.other), reason: f.reason })) })
+  },
+  async people(ids: unknown) { const l = [...new Set(String(ids ?? '').split(',').map(Number).filter(n => Number.isInteger(n) && n > 0 && n < 2 ** 31))].slice(0, 100); if (!l.length) throw fail(400, 'Entry numbers are required, such as ids=1,2,3'); return { people: await many(await cards(l)) } },
+  async tree(id: unknown, up?: unknown, down?: unknown) {
+    await t.ready(); const x = await t.tree(t.id(id), within(up, 0, 6, 4), within(down, 0, 4, 1)), people = await many(x.nodes)
+    return { root: x.root, people: people.map((p, i) => ({ generation: x.nodes[i].gen, ...p, ...(x.nodes[i].more.up ? { moreParents: x.nodes[i].more.up } : {}), ...(x.nodes[i].more.down ? { moreChildren: x.nodes[i].more.down } : {}) })), relations: [...x.parents.map(([a, b, link]) => ({ type: 'parent', a, b, link })), ...x.spouses.map(([a, b, link]) => ({ type: 'spouse', a, b, link }))], ...(x.nodes.length >= 420 ? { note: 'Only the nearest 420 people are included. Ask for fewer generations, or continue from someone at the edge.' } : {}) }
+  },
+  async gedcom(id: unknown, up?: unknown, down?: unknown) {
+    const x = await t.ready().then(() => t.tree(t.id(id), within(up, 0, 6, 4), within(down, 0, 4, 1))), m = await rows(x.nodes.map(n => n.id))
+    return gedcom({ title: '', people: x.nodes.map((c): TreePerson => { const r = c.private ? undefined : m.get(c.id); return { key: String(c.id), name: c.name, sex: c.sex, birthDate: c.born, deathDate: c.died, birthPlace: r?.birth_place, deathPlace: r?.death_place, occupation: r?.occupation, cite: r ? cited(c.source, r) : null } }), links: [...x.parents.map(([a, b]) => ({ type: 'P' as const, a: String(a), b: String(b) })), ...x.spouses.map(([a, b]) => ({ type: 'S' as const, a: String(a), b: String(b) }))] })
+  },
+  async relationship(from: unknown, to: unknown) {
+    await t.ready(); const a = t.id(from), b = t.id(to), r = await t.path(a, b) as PathResult, way = (l: { people: Card[]; steps: number[] }) => l.people.map((p, i) => ({ ...(i ? { isThe: `${word(l.steps[i - 1], p.private ? 'U' : p.sex)} of the person before` } : {}), ...show(p) }))
+    if (!r.found) return { connected: false, from: show(r.a), to: show(r.b), note: 'No connection is recorded between their families yet.' }
+    return { connected: true, from: show(r.a), to: show(r.b), url: `${SITE}/connect?a=${a}&b=${b}`, steps: r.chain!.steps.length, ...(r.chain!.words ? { relationship: r.chain!.words } : {}), path: way(r.chain!), sharedAncestor: r.blood ? { relationship: r.blood.words, person: show(r.blood.people.find(p => p.id === r.blood!.ancestor)!), path: way(r.blood) } : null }
+  },
+  async matches(people: unknown) {
+    if (!Array.isArray(people) || !people.length || people.length > 100) throw fail(400, 'A list named "people" is required, with up to 100 people'); await t.ready()
+    const { matches, checked } = await t.compare(people.map((p, i) => ({ key: String(p?.id ?? i), name: String(p?.name ?? ''), sex: p?.sex, birthDate: p?.birthDate, deathDate: p?.deathDate, birthPlace: p?.birthPlace, deceased: p?.deceased === true })))
+    return { compared: checked, matches: Object.entries(matches).map(([id, l]) => ({ id, candidates: l.map(c => ({ humanTreeId: c.person.id, likelihood: Math.round(c.score * 100) / 100, reasons: c.why.map(w => w.text), ...show({ ...c.person, place: c.place }) })) })), note: 'Only people with a birth year who have died are compared. A person should confirm each match.' }
+  },
+  async stats() { await t.ready(); const s = await t.stats(); return { people: s.people, familyLinks: s.links, largestConnectedFamily: s.largest, possibleDuplicates: s.openMatches, disputedLinks: s.flagged, sources: s.sources.map(x => ({ ...about(x.source), people: x.n })) } },
+  family: t.family,
+})
+export function openApi(app: FastifyInstance, t: Tools) {
+  const a = answers(t), V = '/api/v1'
+  // any website or program may ask. Nothing here depends on who is asking, and the contributor's signature is never accepted.
+  app.addHook('onRequest', async (r, rep) => { if (!/^\/(api\/v1|mcp)(\/|\?|$)/.test(r.url)) return; rep.header('access-control-allow-origin', '*'); if (r.method === 'OPTIONS') return rep.headers({ 'access-control-allow-methods': 'GET, POST, OPTIONS', 'access-control-allow-headers': 'content-type, accept, mcp-protocol-version, mcp-method, mcp-name, mcp-session-id', 'access-control-max-age': '86400' }).code(204).send() })
+  app.options(V, async () => null); app.options(V + '/*', async () => null); app.options('/mcp', async () => null)
+  app.get(V, async () => ({ name: 'Human Tree API', about: 'A free, open family tree of all humanity. No key is needed.', guide: SITE + '/llms.txt', documentation: SITE + '/developers', openapi: SITE + '/openapi.json', mcp: SITE + '/mcp', endpoints: Object.entries(spec.paths).flatMap(([p, m]) => Object.entries(m).map(([k, o]) => `${k.toUpperCase()} ${API}${p}  ${(o as { summary: string }).summary}`)) }))
+  app.get(V + '/openapi.json', async () => spec)
+  app.get(V + '/search', async (r: any) => a.search(r.query.q, r.query.limit))
+  app.get(V + '/people', async (r: any) => a.people(r.query.ids))
+  app.get(V + '/people/:id', async (r: any) => a.person(r.params.id))
+  app.get(V + '/people/:id/tree', async (r: any, rep) => (r.query.format === 'gedcom' ? rep.type('text/plain; charset=utf-8').header('content-disposition', `attachment; filename="human-tree-${Number(r.params.id) || 0}.ged"`).send(await a.gedcom(r.params.id, r.query.up, r.query.down)) : a.tree(r.params.id, r.query.up, r.query.down)))
+  app.get(V + '/relationship', async (r: any) => a.relationship(r.query.from, r.query.to))
+  app.get(V + '/stats', async () => a.stats())
+  app.post(V + '/matches', async (r: any) => a.matches(r.body?.people))
+  app.post(V + '/families', async (r: any) => a.family(r.body, r))
+  // the address people paste into Claude or ChatGPT. Opened in a browser, it leads to the page that explains it.
+  app.get('/mcp', async (r, rep) => (/text\/html/.test(r.headers.accept ?? '') ? rep.redirect('/ai') : rep.code(405).header('allow', 'POST').send({ error: 'This is an MCP server. Requests are sent with POST.' })))
+  app.post('/mcp', async (r, rep) => { const x = await talk(a, r); rep.code(x.status); x.headers.forEach((v, k) => { if (k !== 'content-length') rep.header(k, v) }); return rep.send(x.body ? await x.text() : '') })
+}

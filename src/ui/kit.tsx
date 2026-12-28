@@ -1,7 +1,7 @@
 /** The controls shared by every page. Icons are always drawn, never typed, so that they sit exactly in the middle. */
 import type { ButtonHTMLAttributes } from 'react'
-import { ArrowLeftRight, ArrowRight, ChevronLeft, ChevronRight, Maximize, Menu, Minus, Pause, Play, Plus, Search, X } from 'lucide-react'
-const ICONS = { close: X, plus: Plus, minus: Minus, left: ChevronLeft, right: ChevronRight, arrow: ArrowRight, fit: Maximize, swap: ArrowLeftRight, play: Play, pause: Pause, menu: Menu, search: Search }
+import { ArrowLeftRight, ArrowRight, Check, ChevronLeft, ChevronRight, Copy, Maximize, Menu, Minus, Pause, Play, Plus, Search, X } from 'lucide-react'
+const ICONS = { close: X, plus: Plus, minus: Minus, left: ChevronLeft, right: ChevronRight, arrow: ArrowRight, fit: Maximize, swap: ArrowLeftRight, play: Play, pause: Pause, menu: Menu, search: Search, copy: Copy, check: Check }
 export type IconName = keyof typeof ICONS
 export const Icon = ({ name, size = 20, fill }: { name: IconName; size?: number; fill?: boolean }) => { const I = ICONS[name]; return <I size={size} strokeWidth={2} fill={fill ? 'currentColor' : 'none'} aria-hidden="true" /> }
 export const REPO = 'https://github.com/The-Human-Tree/human-tree'

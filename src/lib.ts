@@ -1,3 +1,4 @@
+import { SOURCES } from '../shared/sources.ts'
 import { useEffect, useState, useSyncExternalStore } from 'react'
 import { QueryClient, useQuery } from '@tanstack/react-query'
 import type { Card } from '../shared/types.ts'
@@ -75,9 +76,8 @@ export function useDebounced<T>(v: T, ms: number) { const [d, set] = useState(v)
 /** The width is unknown when a page is built in advance, so a wide window is assumed until the browser answers. */
 export const useWide = (px = 900) => useSyncExternalStore(f => { addEventListener('resize', f); return () => removeEventListener('resize', f) }, () => innerWidth > px, () => true)
 export const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches
-export const SOURCE: Record<string, { name: string; licence: string }> = {
-  wikidata: { name: 'Wikidata', licence: 'CC0' }, openarchives: { name: 'Open Archives', licence: 'CC BY-SA 4.0' }, community: { name: 'a contributor', licence: 'CC BY-SA 4.0' },
-}
+/** The source as it reads on a page. */
+export const sourceName = (k: string) => (k === 'community' ? 'a contributor' : SOURCES[k]?.name ?? k)
 
 /** Reads a response that arrives one line of JSON at a time. */
 export async function lines(path: string, body: unknown, on: (x: any) => void, signal?: AbortSignal) {

@@ -9,6 +9,15 @@ Disallow: /help?
 Disallow: /contact?
 Disallow: /admin
 
+# Assistants that open a page because a person asked them to. The open API is described at https://thehumantree.org/llms.txt
+User-agent: Claude-User
+User-agent: ChatGPT-User
+User-agent: Perplexity-User
+User-agent: MistralAI-User
+Allow: /api/v1/
+Disallow: /api/
+Disallow: /admin
+
 # Link previews
 User-agent: Twitterbot
 User-agent: facebookexternalhit

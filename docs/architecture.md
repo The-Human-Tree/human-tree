@@ -10,6 +10,12 @@ For people changing the code. To set it up, see the [README](../README.md).
 | `scripts/compute.ts` | Works out connected families, estimated birth years, who may be living, and positions on the rings |
 | `server/graph.ts` | The in-memory graph: shortest route, shared ancestors, nearest well-known people |
 | `server/index.ts` | The API |
+| `server/api.ts`, `shared/openapi.json` | The open API at `/api/v1`, and its description |
+| `server/mcp.ts` | The same functions as tools for AI apps, at `/mcp` |
+| `server/drafts.ts` | Families prepared by a person's own AI, waiting to be opened |
+| `shared/incoming.ts` | Reads a family in the format of the open API, for the server and the paste page |
+| `shared/prompts.ts` | The prompts that people copy into their AI. `public/llms.txt` tells the AI the rest |
+| `shared/sources.ts` | Every source of records: name, license, and the address of the original record |
 | `server/safety.ts` | Limits, and who may go past them |
 | `src/pages/Contact.tsx`, `src/pages/Admin.tsx` | Requests from visitors, and the page where administrators handle them |
 | `server/read.ts` | Sends documents to be read and turns the answer into a draft tree. Nothing is written to disk |
@@ -33,6 +39,9 @@ A change that breaks one of these won't be merged. To change a rule itself, [ope
 - **Private trees are stored apart.** They live only in the `tree` table and never enter the people, search or graph until their owner publishes them. Publishing is an ordinary change, so it can be undone, which makes the tree private again.
 - **The preview is the rule.** `mayBeLiving` in `shared/tree.ts` decides who is hidden, both on the server and in "What others will see". Contributors can also hide someone who has died (`person.withheld`).
 - **Private trees see numbers only.** `/api/gain` returns how many people may match and how large that family is, never names.
+- **Every record says where it comes from.** A person and a family link each name a source in `shared/sources.ts`, and entries by contributors can carry a citation (`person.cite`). When records from two sources are merged, both are shown. A new set of records gets a line in that file before it is loaded.
+- **The open API shows what a visitor sees.** It ignores who is asking, so it can never reveal what only a contributor may see.
+- **An AI can prepare, not publish.** What it sends waits as a draft, encrypted with a key that exists only in the link, for up to 7 days. The person opens it, checks it, and publishes it under the usual limits.
 - **Documents are never kept.** They pass through memory to the reading service. Photographs are redrawn in the browser first, which drops location data. Doubtful readings are marked and shown beside the document.
 - **Impossible links are left out.** If a parent would have been 10, or 95, or dead, the link waits on the Review page and isn't used for any route.
 - **Only certain duplicates are joined automatically.** `server/judge.ts` decides: full name and exact birth date agree, so does a death date, birthplace or relative, and nothing contradicts it. Everything else waits on the Review page, unless an AI model that passed its test is certain.
@@ -78,6 +87,7 @@ The load refuses to run once people have contributed, because it replaces everyt
 
 ```bash
 npm test                          # kinship, dates, reading (against a stand-in), layout, who is hidden
+node --import tsx tests/api.ts    # the open API, uploads and MCP, against the running API
 node --import tsx tests/flow.ts   # every contribution flow, against the running API; undoes itself
 ```
 

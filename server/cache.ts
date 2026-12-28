@@ -5,7 +5,7 @@
 import type { FastifyInstance } from 'fastify'
 import { dangerouslyDeleteByTag, waitUntil } from '@vercel/functions'
 const DAY = 86_400
-const SHARED = new Set(['stats', 'search', 'cards', 'by-ext', 'person/:id', 'person/:id/history', 'tree/:id', 'path', 'islands', 'flagged', 'matches', 'changes'].map(x => '/api/' + x))
+const SHARED = new Set(['stats', 'search', 'cards', 'by-ext', 'person/:id', 'person/:id/history', 'tree/:id', 'path', 'islands', 'flagged', 'matches', 'changes', 'v1/people', 'v1/people/:id', 'v1/people/:id/tree', 'v1/search', 'v1/relationship', 'v1/stats'].map(x => '/api/' + x))
 const CHANGES = new Set(['/api/family', '/api/person/:id', '/api/matches/:id', '/api/flagged/:id', '/api/revert/:id', '/api/trees/:id/publish', '/api/trees/:id/withdraw', '/api/admin/person/:id', '/api/admin/contributors/:id', '/api/admin/contributors/:id/undo'])
 const rest = (ms: number) => new Promise(f => setTimeout(f, ms))
 /** Drops every kept answer, after the public tree has changed. */

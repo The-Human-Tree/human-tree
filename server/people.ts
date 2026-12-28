@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto'
 import { q, one, NONE } from './db.ts'
 import type { Graph } from './graph.ts'
 import type { Card } from '../shared/types.ts'
-export const COLS = 'id,source,ext_id,name,sex,birth_year,birth_date,death_year,death_date,birth_place,death_place,occupation,description,image,wiki_title,fame,records,est_year,living,hidden,created_by,merged_into'
+export const COLS = 'id,source,ext_id,name,sex,birth_year,birth_date,death_year,death_date,birth_place,death_place,occupation,description,image,wiki_title,fame,records,est_year,living,hidden,created_by,merged_into,cite'
 export type Row = any
 /** Commons keeps files under folders named after the MD5 of the file name, so we can link straight to a thumbnail. */
 function commons(url: string | null) { if (!url) return null; const f = decodeURIComponent(url.split('Special:FilePath/').pop()!).replace(/ /g, '_'), h = createHash('md5').update(f).digest('hex'); return `${h[0]}/${h.slice(0, 2)}/${f}` }

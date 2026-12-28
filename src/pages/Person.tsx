@@ -1,7 +1,8 @@
+import { recordOf, SOURCES } from '../../shared/sources.ts'
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
 import type { Card, Person, Rel } from '../../shared/types.ts'
-import { api, client, date, known, life, n, plural, SOURCE, useApi, useTitle } from '../lib.ts'
+import { api, client, date, known, life, n, plural, sourceName, useApi, useTitle } from '../lib.ts'
 import { Bone, Err, Face, Modal, Picker, RowBone, times, useSigned, Wait } from '../ui/bits.tsx'
 import { Icon } from '../ui/kit.tsx'
 import { blank, dateText, Fields, focusProblem, problems, toBody, type Form } from '../ui/form.tsx'
@@ -42,8 +43,8 @@ const SheetWait = ({ p }: { p?: Card }) => <Wait>
   {!p?.private && <section><h2>Details</h2><dl className="facts">{['Born', 'Died', 'Occupation', 'Source'].map((t, i) => <div key={t}><dt>{t}</dt><dd><Bone w={[170, 150, 110, 130][i]} /></dd></div>)}</dl></section>}
   <section><h2>Relationship to another person</h2>{times(3, i => <RowBone key={i} i={i} />)}</section></Wait>
 function Sheet({ p, tab, setTab, onEdit, onAdd, onConnect }: { p: Person; tab: Tab; setTab: (t: Tab) => void; onEdit: () => void; onAdd: (k: 'parent' | 'child' | 'spouse') => void; onConnect: (c: Card) => void }) {
-  const f = p.family, src = SOURCE[p.source], count = f.parents.length + f.spouses.length + f.children.length + f.siblings.length
-  const link = p.source === 'wikidata' && p.extId ? `https://www.wikidata.org/wiki/${p.extId}` : p.source === 'openarchives' && p.extId ? `https://www.openarchieven.nl/id/reconstruction_${p.extId}` : null
+  const f = p.family, count = f.parents.length + f.spouses.length + f.children.length + f.siblings.length
+  const link = recordOf(p.source, p.extId), also = p.also?.filter(x => SOURCES[x.source]) ?? []
   const probable = [...f.parents, ...f.spouses, ...f.children].some(x => x.status === 'probable')
   const T = ({ k, children }: { k: Tab; children: React.ReactNode }) => <button role="tab" aria-selected={tab === k} onClick={() => setTab(k)}>{children}</button>
   return <>
@@ -54,7 +55,7 @@ function Sheet({ p, tab, setTab, onEdit, onAdd, onConnect }: { p: Person; tab: T
       {p.private && <p>The name and details of this person are visible only to the contributor who added them. This applies to everyone who may be living and to others at the contributor’s request.</p>}
       {!p.private && <section><div className="head-row"><h2>Details</h2><button className="link" onClick={onEdit}>Edit</button></div>
         <dl className="facts"><F t="Born" v={[date(p.born), p.birthPlace].filter(Boolean).join(', ')} /><F t={p.living && !p.died ? 'Status' : 'Died'} v={p.died || p.deathPlace ? [date(p.died), p.deathPlace].filter(Boolean).join(', ') : p.living ? 'Possibly living' : ''} /><F t="Occupation" v={p.occupation ?? ''} />
-          <div><dt>Source</dt><dd>{link ? <a href={link} target="_blank" rel="noreferrer">{src.name}</a> : `Added by ${src.name}`} ({src.licence})</dd></div>
+          <div><dt>{also.length ? 'Sources' : 'Source'}</dt><dd>{p.cite && <>{/^https?:\/\/\S+$/.test(p.cite) ? <a href={p.cite} target="_blank" rel="noreferrer nofollow ugc">{p.cite.replace(/^https?:\/\/(www\.)?/, '').slice(0, 60)}</a> : p.cite}. </>}{link ? <a href={link} target="_blank" rel="noreferrer">{sourceName(p.source)}</a> : `Added by ${sourceName(p.source)}`} ({SOURCES[p.source]?.license}){also.map(x => <span key={x.extId}>, <a href={recordOf(x.source, x.extId)!} target="_blank" rel="noreferrer">{sourceName(x.source)}</a> ({SOURCES[x.source].license})</span>)}</dd></div>
           <div><dt>Connected family</dt><dd>{p.partial ? <Bone w="9em" /> : p.component === 1 ? `${n(p.familySize)} people (the largest family)` : p.familySize > 1 ? `${plural(p.familySize, 'person', 'people')}, not connected to the largest family` : 'No recorded relatives'}{!p.partial && p.component === 1 && p.est != null && <Link className="in-diagram" to={`/?at=${p.id}`}>View position in the diagram</Link>}</dd></div></dl></section>}
       {!!p.flags.length && <section className="notice"><h2>Disputed link</h2>{p.flags.map(x => <p key={x.id}><Link to={`/person/${x.other.id}`}>{x.other.name}</Link> is recorded as a close relative, but the dates conflict. {x.reason}. The link is excluded from the tree until it is reviewed.</p>)}<Link to="/help?show=doubtful">Review disputed links</Link></section>}
       {!!p.matches && <section className="notice"><h2>Possible duplicate</h2><p>Another record may refer to the same person.</p><Link to={`/help?person=${p.id}`}>Compare the records</Link></section>}
