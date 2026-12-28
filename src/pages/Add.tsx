@@ -106,7 +106,7 @@ function Start({ draft, onResume, onDrop, onTree }: { draft: Draft | null; onRes
       {off ? <p className="handled">Nothing is published until you choose to.</p>
         : <details className="handled"><summary>{telling ? 'Text is' : 'Documents are'} read by Anthropic’s AI and not kept by Human Tree. <u>Details</u></summary><ul><li>Anthropic normally deletes documents within 30 days and does not train its models on them.</li><li>Photo location and camera details are removed before sending.</li><li>GEDCOM files are not sent.</li><li>Nothing is published until you choose to.</li></ul></details>}
       <ul className="ways-else">{!off && <li>{telling ? <button onClick={() => { setTelling(false); setText('') }}>Use documents</button> : <button onClick={() => { setTelling(true); setFiles([]) }}>Describe in words</button>}</li>}<li><Link to="/add?step=hand">Enter by hand</Link></li><li><Link to="/add?sample=1&step=check">View a sample</Link></li></ul>
-      <div className="by-ai"><div><b><Mark of="claude" /><Mark of="chatgpt" />Use your own AI assistant</b><p>Claude or ChatGPT can prepare the tree from your files, notes and memories.</p></div><div className="by-ai-do"><CopyButton text={ADD} label="Copy prompt" /><Link to="/ai">How it works</Link></div></div>
+      <div className="by-ai"><div><b><Mark of="claude" /><Mark of="chatgpt" />Use Claude or ChatGPT</b></div><div className="by-ai-do"><CopyButton text={ADD} label="Copy prompt" /><Link to="/ai">How it works</Link></div></div>
       {!!trees?.length && <p className="yours"><Link to="/family">Your saved trees ({trees.length})</Link></p>}
     </div></>
 }

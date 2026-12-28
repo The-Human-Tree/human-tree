@@ -12,17 +12,16 @@ const body = JSON.stringify(EXAMPLE, null, 2)
 export default function Developers() {
   useTitle('API and data')
   return <div className="page guide"><h1>API and data</h1>
-    <p className="intro">Everything that is public on Human Tree can be read by programs. No key or account is needed.</p>
+    <p className="intro">No key or account is needed.</p>
     <CopyLine text={API} label="Address of the API" />
     <section><h2>Requests</h2><ul className="calls">{calls.map(c => <li key={c.method + c.path}><div><code><b>{c.method}</b> {c.path}</code>{TRY[c.path] && c.method === 'GET' && <a href={'/api/v1' + TRY[c.path]} target="_blank" rel="noreferrer">Example</a>}</div><p>{c.summary}.</p>
       {!!c.parameters?.some(p => p.in === 'query') && <dl>{c.parameters.filter(p => p.in === 'query').map(p => <div key={p.name}><dt><code>{p.name}</code></dt><dd>{p.description}</dd></div>)}</dl>}</li>)}</ul>
-      <p className="calls-end">Answers are JSON. The full description is in <a href="/openapi.json">OpenAPI</a> format, and there is a short version <a href="/llms.txt">for AI assistants</a>.</p></section>
-    <section><h2>Sending a family</h2><p className="intro">A family sent to the API is not saved or published. The answer contains a private link, where the person checks the tree and chooses who can see it.</p>
+      <p className="calls-end"><a href="/openapi.json">OpenAPI</a> <a href="/llms.txt">llms.txt</a></p></section>
+    <section><h2>Sending a family</h2><p className="intro">The answer is a private link, where the person checks the tree before anything is published.</p>
       <div className="sample"><div className="head-row"><code><b>POST</b> /families</code><CopyButton text={body} /></div><pre tabIndex={0}>{body}</pre></div>
-      <ul className="dots"><li>For “parent”, <code>a</code> is the parent and <code>b</code> is the child. Brothers and sisters are joined through their parents.</li><li>Months are written as words, so that dates can’t be misread.</li><li><code>source</code> says where the details come from. It can be given for each person or for the whole family.</li><li><code>deceased</code> is needed for someone who has died without a known date. Otherwise they are treated as living and hidden.</li><li>Up to 2,000 people can be sent at once. A GEDCOM file can be sent as <code>gedcom</code>.</li></ul></section>
-    <section><h2>MCP server</h2><p className="intro">AI apps can use the same functions as tools. <Link to="/ai">Instructions for Claude and ChatGPT</Link></p><CopyLine text={MCP} label="Address of the MCP server" /></section>
-    <section><h2>Sources and licenses</h2><p className="intro">Each person and each family link names its source. Sources should be credited when the data is reused.</p>
-      <dl className="origins">{Object.entries(SOURCES).map(([k, s]) => <div key={k}><dt><a href={s.url}>{s.name}</a></dt><dd>{s.about}. <a href={s.licenseUrl} target="_blank" rel="noreferrer">{s.license}</a></dd></div>)}</dl></section>
-    <section><h2>Limits</h2><ul className="dots"><li>Up to 6,000 requests an hour can be made from one address.</li><li>People who may be living appear as “Private person”, except public figures.</li><li>Links marked “probable” were made by a program and may be wrong.</li></ul></section>
+      <ul className="dots"><li>For “parent”, <code>a</code> is the parent and <code>b</code> is the child. Brothers and sisters are joined through their parents.</li><li>Months are written as words.</li><li><code>source</code> can be given for each person or for the whole family.</li><li><code>deceased</code> is needed for someone who has died without a known date. Otherwise they are treated as living and hidden.</li><li>Up to 2,000 people can be sent at once. A GEDCOM file can be sent as <code>gedcom</code>.</li></ul></section>
+    <section><h2>MCP server</h2><CopyLine text={MCP} label="Address of the MCP server" /><p className="under"><Link to="/ai#connect">Claude, ChatGPT and other apps</Link></p></section>
+    <section><h2>Sources and licenses</h2>      <dl className="origins">{Object.entries(SOURCES).map(([k, s]) => <div key={k}><dt><a href={s.url}>{s.name}</a></dt><dd>{s.about}. <a href={s.licenseUrl} target="_blank" rel="noreferrer">{s.license}</a></dd></div>)}</dl></section>
+    <section><h2>Limits</h2><ul className="dots"><li>6,000 requests an hour from one address</li><li>People who may be living are “Private person”, except public figures</li><li>“Probable” links were matched by a program and may be wrong</li></ul></section>
   </div>
 }
