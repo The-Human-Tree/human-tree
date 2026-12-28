@@ -8,6 +8,7 @@ The code is under the [MIT License](LICENSE). The family tree itself isn't code,
 | [Open Archives](https://www.openarchieven.nl) person reconstructions | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) | Credit Open Archives, say what you changed, and share your version under the same license. |
 | [Records at Open Archives](https://www.openarchieven.nl/exports/csv/) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | Credit Open Archives and the archive that holds the record, and say what you changed. |
 | [Historical Database of Suriname and the Caribbean](https://www.ru.nl/en/research/research-projects/historical-database-of-suriname-and-the-caribbean): [registers](https://doi.org/10.34894/GCBFGN), [births](https://doi.org/10.34894/C1JFVN), [deaths](https://doi.org/10.34894/YXUN2V) | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) | Credit the authors named with each dataset, say what you changed, and share your version under the same license. |
+| [German National Library](https://www.dnb.de/EN/Professionell/Standardisierung/GND/gnd_node.html), Integrated Authority File (GND) | [CC0](https://creativecommons.org/publicdomain/zero/1.0/) | Nothing. Credit is welcome. |
 | People added by contributors | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) | Credit "Human Tree contributors", say what you changed, and share your version under the same license. |
 | Photographs from [Wikimedia Commons](https://commons.wikimedia.org) | Each has its own | Check the photograph's page on Wikimedia Commons. |
 

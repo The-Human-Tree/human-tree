@@ -14,7 +14,7 @@ The files go to `data/raw/nl`. The scripts need Python 3.9 or later and no other
 
 - Only 60% of people have a birth date, and 12% a death date. Many birth dates are a year only.
 - Nearly every child has exactly two parents or none. 8,844 have three or more, which means a wrong merge.
-- Sex is in the source but isn't extracted yet. It's inferred from the first name when the data is loaded.
+- Occupations, places of death and sex are in the source's file of facts, and were added on 28 December 2026 with `details.py` and `details.ts`: 2.0 million occupations, 1.0 million places of death and the sex of 1.3 million people. Up to three occupations are kept for a person, the most frequent first. Words that mean "no occupation" are left out. Until then sex was inferred from the first name; where the source disagreed (14,467 people, such as men named Anne), it was followed.
 - People are matched across records by software, with no published error rate. Label these links "probable".
 - Accented letters are written as codes (`\u00EB`). `extract.py` turns them into letters. The first load didn't, and `db/fix_escapes.sql` corrects a database made from it.
 - Mark as living, and hide, anyone who could have been born in the last 110 years with no death date, and anyone with no birth or death date. Some of the second group are long dead, so a dated parent or child can clear them.

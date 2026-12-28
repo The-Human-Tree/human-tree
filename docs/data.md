@@ -10,6 +10,9 @@ Every person has a `source`, and every link has its own. `shared/sources.ts` lis
 | `openarchives` | [Open Archives](https://www.openarchieven.nl) person reconstructions | CC BY-SA 4.0 | December 2026 | 8,837,648 | [scripts/dutch](../scripts/dutch/README.md) |
 | `records` | [Records at Open Archives](https://www.openarchieven.nl/exports/csv/) from 211 Dutch and Belgian archives. `shared/archives.json` lists them | CC BY 4.0 | 28 December 2026 | 6,881,269 | [scripts/archives](../scripts/archives/README.md) |
 | `suriname` | Historical Database of Suriname and the Caribbean: [registers](https://doi.org/10.34894/GCBFGN), [births](https://doi.org/10.34894/C1JFVN), [deaths](https://doi.org/10.34894/YXUN2V) | CC BY-SA 4.0 | 28 December 2026 | 171,336 | [scripts/suriname](../scripts/suriname/README.md) |
+| `gnd` | [German National Library](https://data.dnb.de/opendata/), Integrated Authority File (GND) of 13 October 2026 | CC0 | 28 December 2026 | 55,821 | [scripts/gnd](../scripts/gnd/README.md) |
+
+Some people are in more than one source. On 28 December 2026, 28,629 records of the same people were [merged](../scripts/duplicates/README.md). A merged entry shows all of its sources.
 
 The records behind a person with the source `openarchives` are listed on their page at Open Archives, which each entry links to. A date of birth or death that was added later from a record has that record in `cite`. An entry with the source `records` names and links each of its records, with the archive that holds it.
 

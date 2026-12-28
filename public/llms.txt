@@ -57,7 +57,7 @@ Anyone who may be living appears as "Private person", except adults with an Engl
 
 ## Licenses
 
-Data from Wikidata is CC0. Records at Open Archives are CC BY 4.0. Families reconstructed by Open Archives, records from the Historical Database of Suriname and the Caribbean, and entries by contributors are CC BY-SA 4.0. Each person has a `source` with its name, license and the address of the original record, and each relative has a `linkSource`. Name the source when you state a detail.
+Data from Wikidata and the German National Library is CC0. Records at Open Archives are CC BY 4.0. Families reconstructed by Open Archives, records from the Historical Database of Suriname and the Caribbean, and entries by contributors are CC BY-SA 4.0. Each person has a `source` with its name, license and the address of the original record, and each relative has a `linkSource`. Name the source when you state a detail.
 
 ## More
 

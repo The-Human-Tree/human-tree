@@ -71,7 +71,7 @@ function Sheet({ p, tab, setTab, onEdit, onAdd, onConnect }: { p: Person; tab: T
   </>
 }
 /** A citation, with its address behind the words when the record can be seen at Open Archives. */
-function Cite({ text }: { text: string }) { const m = text.match(/^(.+), (https:\/\/www\.openarchieven\.nl\/[\w:-]+)$/); return m ? <a href={m[2]} target="_blank" rel="noreferrer">{m[1]}</a> : <>{text}</> }
+function Cite({ text }: { text: string }) { const m = text.match(/^(.+), (https:\/\/(?:www\.openarchieven\.nl|d-nb\.info)\/[\w:\/-]+)$/); return m ? <a href={m[2]} target="_blank" rel="noreferrer">{m[1]}</a> : <>{text}</> }
 /** The original record behind each relationship, where the source names it. Relatives in one record are listed together. */
 function LinkSources({ list }: { list: Rel[] }) {
   const by = new Map<string, { names: string[]; source?: string }>(); for (const x of list) if (x.linkCite) { const e = by.get(x.linkCite) ?? { names: [], source: x.linkSource }; e.names.push(x.name); by.set(x.linkCite, e) }

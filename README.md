@@ -69,4 +69,4 @@ Anyone who may be living is hidden from other visitors, except adults with an En
 
 ## Licenses
 
-The code is under the [MIT License](LICENSE), so you can use it for anything. The data has [its own licenses](DATA-LICENSE.md): Wikidata is CC0, and the Dutch and Surinamese records and people's contributions are CC BY-SA 4.0.
+The code is under the [MIT License](LICENSE), so you can use it for anything. The data has [its own licenses](DATA-LICENSE.md): Wikidata and the German National Library are CC0, records at Open Archives are CC BY 4.0, and the reconstructed Dutch families, the Surinamese records and people's contributions are CC BY-SA 4.0.

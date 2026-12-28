@@ -357,7 +357,7 @@ async function undo(id: number, me: { id: number }, force: boolean) {
     let back = v.before
     if (force) { const now = await one(`select ${COLS} from person where id=$1`, [v.person_id]); back = Object.fromEntries(Object.entries(v.before).filter(([k]) => now?.[k] === v.after[k])) } // a later correction by someone else is kept
     if (Object.keys(back).length) await applyEdit(v.person_id, back)
-  } else if (v.action === 'merge') { const b = v.before; for (const l of b.moved as Moved[]) { const kept = await q('update link set a=$1,b=$2 where id=$3 returning id', [l.a, l.b, l.id]); g.removeLink(l.type, l.na, l.nb); if (kept.length) g.addLink(l.type, l.a, l.b) } await q('update person set merged_into=null where id=$1', [b.drop]); await q(`update match set status='open' where id=$1`, [b.match]); await catchUpWith(t) }
+  } else if (v.action === 'merge') { const b = v.before; for (const l of b.moved as Moved[]) { const kept = await q('update link set a=$1,b=$2 where id=$3 returning id', [l.a, l.b, l.id]); g.removeLink(l.type, l.na, l.nb); if (kept.length) g.addLink(l.type, l.a, l.b) } await q('update person set merged_into=null where id=$1', [b.drop]); if (b.was) await gain(v.person_id, v.after, b.was); await q(`update match set status='open' where id=$1`, [b.match]); await catchUpWith(t) }
   else if (v.action === 'reject') await q(`update match set status='open' where id=$1`, [v.before.match])
   else if (v.action === 'flag') { const l = v.before.link; if (v.before.ok) { await q(`update link set status='disputed' where id=$1`, [l.id]); g.removeLink(l.type, l.a, l.b) } else await q('insert into link(type,a,b,source,status,reason) values($1,$2,$3,$4,$5,$6)', [l.type, l.a, l.b, l.source, 'disputed', l.reason]) }
   else if (v.action === 'doubt' || v.action === 'repair') { await flip(v, true); await catchUpWith(t) }
@@ -380,11 +380,15 @@ async function catchUpWith(t: ReturnType<typeof touched>) {
   for (const p of await q('select id,est_year,hidden from person where id=any($1)', [t.people])) { g.est[p.id] = p.est_year ?? g.est[p.id]; g.hidden[p.id] = p.hidden ? 1 : 0 }
   for (const [type, a, b] of t.pairs) if ((await q(`select 1 from link where type=$1 and a=$2 and b=$3 and status<>'disputed' limit 1`, [type, a, b])).length) g.addLink(type, a, b); else g.removeLink(type, a, b)
 }
+/** Gives an entry the details of the record that was merged into it, or takes them away again. What has been corrected since is kept. */
+async function gain(id: number, from: any, to: any) {
+  const now = await one(`select ${COLS} from person where id=$1`, [id]), set = Object.fromEntries(Object.entries(to).filter(([k]) => Object.values(EDIT).includes(k as any) && now?.[k] === from[k])); if (Object.keys(set).length) await applyEdit(id, set)
+}
 /** Makes a change again after someone reverted it. */
 async function restore(id: number, me: { id: number }) {
   const r = await one(`select * from revision where id=$1 and action='revert' and not reverted`, [id]), v = r?.before?.of && await one('select * from revision where id=$1 and reverted', [r.before.of]); if (!v) throw fail(409, 'This change cannot be restored')
   if (v.action === 'edit') await applyEdit(v.person_id, v.after)
-  else if (v.action === 'merge') { const drop = v.before.drop, x = await one('select merged_into m from person where id=$1', [drop]); if (!x || x.m) throw fail(409, 'These records cannot be merged again'); v.before = { ...v.before, moved: await merge(v.person_id, drop) }; await q('update revision set before=$2 where id=$1', [v.id, v.before]); await q(`update match set status='accepted' where id=$1`, [v.before.match]) }
+  else if (v.action === 'merge') { const drop = v.before.drop, x = await one('select merged_into m from person where id=$1', [drop]); if (!x || x.m) throw fail(409, 'These records cannot be merged again'); v.before = { ...v.before, moved: await merge(v.person_id, drop) }; await q('update revision set before=$2 where id=$1', [v.id, v.before]); if (v.before.was) await gain(v.person_id, v.before.was, v.after); await q(`update match set status='accepted' where id=$1`, [v.before.match]) }
   else if (v.action === 'reject') await q(`update match set status='rejected' where id=$1`, [v.before.match])
   else if (v.action === 'doubt' || v.action === 'repair') { await flip(v, false); await catchUpWith(touched(v)) }
   else if (v.action === 'flag') { const l = v.before.link; if (v.before.ok) { await q(`update link set status='confirmed' where id=$1`, [l.id]); g.addLink(l.type, l.a, l.b) } else await q(`delete from link where type=$1 and a=$2 and b=$3 and status='disputed'`, [l.type, l.a, l.b]) }

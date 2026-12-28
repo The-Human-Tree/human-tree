@@ -10,10 +10,12 @@ import copy from 'pg-copy-streams'
 import { pool } from '../../server/db.ts'
 const [dir, name] = process.argv.slice(2), first = (f: string) => Number(readFileSync(`${dir}/${f}.head`, 'utf8').split('\t', 1)[0]), t0 = Date.now(), say = (...x: unknown[]) => console.log(Math.round((Date.now() - t0) / 1000), 's', ...x)
 if (!name) throw new Error('Give a name for the copy of old values')
+/** The same for every row: the source of all, and whether the source recorded the links or a program found them. */
+const source = readFileSync(`${dir}/person.head`, 'utf8').split('\t')[1], status = readFileSync(`${dir}/link.head`, 'utf8').split('\t')[5]; if (!/^\w+$/.test(source + status)) throw new Error('Unknown source')
 // which columns of each file are sent: the rest are the same on every row, or can be counted
-const FILES = { person: [0, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 14, 15, 18, 19], link: [0, 1, 2, 3, 6], change: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9] }, PART = 200_000, LINES = Number(process.env.LINES ?? 8)
+const FILES = { person: [0, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 14, 15, 18, 19], link: [0, 1, 2, 3, 6], change: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9] }, PART = 200_000, LINES = Number(process.env.LINES ?? 8)
 await pool.query(`create schema if not exists loading;
-  create unlogged table if not exists loading.person(id int, ext_id text, name text, sex char(1), birth_year smallint, birth_date text, death_year smallint, death_date text, birth_place text, death_place text, occupation text, records smallint, est_year smallint, component int, cite text);
+  create unlogged table if not exists loading.person(id int, ext_id text, name text, sex char(1), birth_year smallint, birth_date text, death_year smallint, death_date text, birth_place text, death_place text, occupation text, description text, records smallint, est_year smallint, component int, cite text);
   create unlogged table if not exists loading.link(id int, type char(1), a int, b int, cite text);
   create unlogged table if not exists loading.change(id int, birth_date text, birth_year smallint, birth_place text, death_date text, death_year smallint, death_place text, occupation text, cite text, component int);
   create unlogged table if not exists loading.part(name text primary key, n int)`)
@@ -42,8 +44,8 @@ try {
   await db.query('lock table person, link in exclusive mode')
   const old = `${dir}/before-${name}.tsv`; if (existsSync(old)) renameSync(old, `${old}.${Date.now()}`)
   await pipeline(db.query(copy.to('copy (select p.id,p.birth_date,p.birth_year,p.birth_place,p.death_date,p.death_year,p.death_place,p.occupation,p.cite,p.component,p.living,p.hidden,p.est_year from person p join loading.change using(id)) to stdout')), createWriteStream(old)); say('old values saved')
-  for (const [t, sql] of [['person', `insert into person(id,source,ext_id,name,sex,birth_year,birth_date,death_year,death_date,birth_place,death_place,occupation,fame,records,est_year,living,hidden,component,cite) select id,'records',ext_id,name,sex,birth_year,birth_date,death_year,death_date,birth_place,death_place,occupation,0,records,est_year,false,false,component,cite from loading.person order by id`],
-    ['link', `insert into link(id,type,a,b,source,status,cite) select id,type,a,b,'records','probable',cite from loading.link order by id`]] as const) {
+  for (const [t, sql] of [['person', `insert into person(id,source,ext_id,name,sex,birth_year,birth_date,death_year,death_date,birth_place,death_place,occupation,description,fame,records,est_year,living,hidden,component,cite) select id,'${source}',ext_id,name,sex,birth_year,birth_date,death_year,death_date,birth_place,death_place,occupation,description,0,records,est_year,false,false,component,cite from loading.person order by id`],
+    ['link', `insert into link(id,type,a,b,source,status,cite) select id,type,a,b,'${source}','${status}',cite from loading.link order by id`]] as const) {
     const top = (await db.query(`select coalesce(max(id),0)::int n from ${t}`)).rows[0].n; if (top >= first(t)) throw new Error(`Numbers in ${t} are taken up to ${top}. Plan again.`)
     const added = (await db.query(sql)).rowCount; if (added !== total[t]) throw new Error(`${t}: ${added} rows added of ${total[t]}`)
     const r = (await db.query(`select setval(pg_get_serial_sequence('${t}','id'), (select max(id) from ${t}))::int n`)).rows[0].n; say(t, 'numbers now go up to', r)
