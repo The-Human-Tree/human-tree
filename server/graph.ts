@@ -70,46 +70,66 @@ export class Graph {
     this.fromA = new Uint32Array(this.cap + 1); this.fromB = new Uint32Array(this.cap + 1)
     this.viaA = new Uint8Array(this.cap + 1); this.viaB = new Uint8Array(this.cap + 1)
   }
-  /** Writes the graph as one small file, so that a server can start in a moment without reading every row. Vercel accepts uploads of up to 100 MB. */
+  /** Someone with a lower number to compare each person with: a parent if possible. Parents are listed first in the file. */
+  private *guess(n: number): Generator<[x: number, ref: number, kind: number]> {
+    const { off, nbr, kind } = this
+    for (let x = 1; x < n; x++) { let ref = 0, k = 9; for (let e = off[x]; e < off[x + 1]; e++) if (nbr[e] < x && (kind[e] < k || (kind[e] === k && nbr[e] < ref))) { k = kind[e]; ref = nbr[e] } yield [x, ref, k] }
+  }
+  /** Writes the graph as one small file, so that a server can start in a moment without reading every row. Vercel accepts uploads of up to 100 MB.
+   *  Years and positions are written as the difference from a relative's, which is small, and a family's number is written once. Families must be whole: call joinEdited first. */
   save(path: string) {
-    const n = this.n + 1, parts: Uint8Array[] = [], put = (x: Uint8Array) => { const z = zstdCompressSync(x, { params: { [constants.ZSTD_c_compressionLevel]: 12 } }), h = Buffer.alloc(8); h.writeUInt32LE(z.length, 0); h.writeUInt32LE(x.length, 4); parts.push(h, z) }
-    const round = new Uint16Array(n); for (let i = 0; i < n; i++) round[i] = this.angle[i] < 0 ? 65535 : Math.round(this.angle[i] * 65534)
-    for (const x of [this.est, this.fame, round, this.comp]) put(split(x.subarray(0, n))); put(this.hidden.subarray(0, n))
+    const n = this.n + 1, parts: Uint8Array[] = [], put = (x: Uint8Array) => { const z = zstdCompressSync(x, { params: { [constants.ZSTD_c_compressionLevel]: 15 } }), h = Buffer.alloc(8); h.writeUInt32LE(z.length, 0); h.writeUInt32LE(x.length, 4); parts.push(h, z) }
     // each person's parents, then each marriage and pair of siblings once, as distances between neighbouring numbers
     for (const kind of [PARENT, SPOUSE, SIBLING]) {
-      const count = new Uint8Array(n), out = Buffer.alloc(this.edges * 5 + 16); let p = 0
+      const count = new Uint8Array(n), out = Buffer.alloc(this.edges * 5 + 16); let p = 0, before = 0
       for (let x = 1; x < n; x++) {
         const l: number[] = []; for (let e = this.off[x]; e < this.off[x + 1]; e++) if (this.kind[e] === kind && (kind === PARENT || this.nbr[e] > x)) l.push(this.nbr[e])
         if (l.length > 255) throw new Error(`Entry ${x} has too many relatives of one kind`); count[x] = l.length; l.sort((a, b) => a - b); let prev = x
-        for (const y of l) { let v = y >= prev ? (y - prev) * 2 : (prev - y) * 2 - 1; prev = y; while (v > 127) { out[p++] = (v & 127) | 128; v >>>= 7 } out[p++] = v }
+        // brothers and sisters often follow each other, so an even number is the distance to the same person as last time
+        for (const y of l) { const near = Math.abs(y - before) < Math.abs(y - prev) && prev === x && kind === PARENT, from = near ? before : prev, d = y - from; let v = (d >= 0 ? d * 2 : -d * 2 - 1); if (prev === x && kind === PARENT) { v = v * 2 + (near ? 0 : 1); before = y } prev = y; while (v > 127) { out[p++] = (v % 128) | 128; v = Math.floor(v / 128) } out[p++] = v }
       }
       put(count); put(out.subarray(0, p))
     }
-    const head = Buffer.alloc(8); head.writeUInt32LE(this.n, 0); head.writeUInt32LE(this.edges, 4); writeFileSync(path, Buffer.concat([head, ...parts]))
+    const est = new Uint16Array(n), angle = new Uint16Array(n), round = new Uint16Array(n), fam: number[] = [], done = new Uint8Array(this.n + 1), queue = new Uint32Array(n)
+    for (let i = 0; i < n; i++) round[i] = this.angle[i] < 0 ? 65535 : Math.round(this.angle[i] * 65534)
+    for (const [x, ref, k] of this.guess(n)) { est[x] = this.est[x] - (ref ? this.est[ref] + (this.est[ref] === NONE ? 0 : k === PARENT ? 30 : k === CHILD ? -30 : 0) : 1800); angle[x] = round[x] - (ref ? round[ref] : 65535) }
+    for (let i = 1; i < n; i++) if (!done[i]) { fam.push(this.comp[i]); this.family(i, queue, x => { done[x] = 1 }, x => done[x] === 1) }
+    for (const x of [est, this.fame.subarray(0, n), angle, Int32Array.from(fam)]) put(split(x)); put(this.hidden.subarray(0, n))
+    const head = Buffer.alloc(12); head.writeUInt32LE(this.n, 0); head.writeUInt32LE(this.edges, 4); head.writeUInt32LE(2, 8); writeFileSync(path, Buffer.concat([head, ...parts]))
+  }
+  /** Visits everyone connected to a person. */
+  private family(i: number, queue: Uint32Array, mark: (x: number) => void, seen: (x: number) => boolean) {
+    let h = 0, t = 0; queue[t++] = i; mark(i)
+    while (h < t) { const x = queue[h++]; for (let e = this.off[x]; e < this.off[x + 1]; e++) { const y = this.nbr[e]; if (!seen(y)) { mark(y); queue[t++] = y } } }
   }
   /** Everything needed to move an opened graph to another thread without copying it. */
   fields() { return Object.fromEntries(Object.entries(this).filter(([, v]) => typeof v === 'number' || ArrayBuffer.isView(v))) as Record<string, number | ArrayBufferView> }
   static from(f: Record<string, number | ArrayBufferView>) { return Object.assign(new Graph(), f) as Graph }
   static open(path: string) {
-    const g = new Graph(), b = readFileSync(path); let at = 8
+    const g = new Graph(), b = readFileSync(path); let at = 12; if (b.readUInt32LE(8) !== 2) throw new Error('This graph file is of an older kind. Make it again with scripts/graph-file.ts')
     const take = () => { const z = b.readUInt32LE(at), len = b.readUInt32LE(at + 4); at += 8 + z; return new Uint8Array(zstdDecompressSync(b.subarray(at - z, at), { maxOutputLength: len + 1 })) }
     g.n = g.base = b.readUInt32LE(0); g.edges = b.readUInt32LE(4); g.cap = g.n + SPARE; const n = g.n + 1, cap = g.cap + 1
-    g.est = new Int16Array(cap).fill(NONE); join(take(), g.est, n); g.fame = new Uint16Array(cap); join(take(), g.fame, n)
-    const round = new Uint16Array(n); join(take(), round, n); g.angle = new Float32Array(cap); for (let i = 0; i < n; i++) g.angle[i] = round[i] === 65535 ? -1 : round[i] / 65534
-    g.comp = new Int32Array(cap); join(take(), g.comp, n); g.hidden = new Uint8Array(cap); g.hidden.set(take())
     const A = new Uint32Array(g.edges), B = new Uint32Array(g.edges), K = new Uint8Array(g.edges), pos = new Uint32Array(cap + 1); let e = 0
     for (const kind of [PARENT, SPOUSE, SIBLING]) {
-      const count = take(), d = take(); let p = 0
-      for (let x = 1; x < n; x++) for (let k = count[x], y = x; k > 0; k--) {
-        let c = d[p++], v = c & 127, s = 7; while (c > 127) { c = d[p++]; v |= (c & 127) << s; s += 7 } // at most 4 bytes for up to 67 million entries
-        y += (v >>> 1) ^ -(v & 1); A[e] = x; B[e] = y; K[e++] = kind; pos[x]++; pos[y]++
+      const count = take(), d = take(); let p = 0, before = 0
+      for (let x = 1; x < n; x++) for (let c = count[x], k = c, y = x; k > 0; k--) {
+        let i = d[p++], v = i & 127, s = 128; while (i > 127) { i = d[p++]; v += (i & 127) * s; s *= 128 }
+        if (k === c && kind === PARENT) { if (!(v & 1)) y = before; v = Math.floor(v / 2) }
+        y += v & 1 ? -(v + 1) / 2 : v / 2; if (k === c && kind === PARENT) before = y
+        A[e] = x; B[e] = y; K[e++] = kind; pos[x]++; pos[y]++
       }
     }
     if (e !== g.edges) throw new Error('The graph file is incomplete')
     g.off = new Uint32Array(cap + 1); for (let i = 1; i <= cap; i++) g.off[i] = g.off[i - 1] + pos[i - 1]; pos.set(g.off)
     g.nbr = new Uint32Array(e * 2); g.kind = new Uint8Array(e * 2)
     for (let i = 0; i < e; i++) { let p = pos[A[i]]++; g.nbr[p] = B[i]; g.kind[p] = K[i]; p = pos[B[i]]++; g.nbr[p] = A[i]; g.kind[p] = flip(K[i]) }
-    g.measure(); g.scratch(); return g
+    const est = new Uint16Array(n), angle = new Uint16Array(n); join(take(), est, n); g.fame = new Uint16Array(cap); join(take(), g.fame, n); join(take(), angle, n)
+    g.est = new Int16Array(cap).fill(NONE); g.angle = new Float32Array(cap)
+    for (const [x, ref, k] of g.guess(n)) { g.est[x] = est[x] + (ref ? g.est[ref] + (g.est[ref] === NONE ? 0 : k === PARENT ? 30 : k === CHILD ? -30 : 0) : 1800); angle[x] += ref ? angle[ref] : 65535 }
+    for (let i = 0; i < n; i++) g.angle[i] = angle[i] === 65535 ? -1 : angle[i] / 65534
+    const f = take(), fam = new Int32Array(f.length / 4); join(f, fam, fam.length); g.comp = new Int32Array(cap); let c = 0; const queue = pos.length >= n ? pos : new Uint32Array(n)
+    for (let i = 1; i < n; i++) if (!g.comp[i]) { const k = fam[c++]; g.family(i, queue, x => { g.comp[x] = k }, x => g.comp[x] !== 0) }
+    g.hidden = new Uint8Array(cap); g.hidden.set(take()); g.measure(); g.scratch(); return g
   }
 
   *around(id: number): Generator<[number, number]> {
