@@ -5,7 +5,7 @@ Everything that a visitor to https://thehumantree.org can see, as it was on {mad
 ## Files
 
 - `people.jsonl.gz`: one person on each line, as JSON. Empty fields are left out.
-- `links.csv.gz`: family links, with the columns `type`, `a`, `b`, `status`, `source` and `citation`, the original record of the link where the source names it. For `parent`, `a` is the parent and `b` is the child.
+- `links.csv.gz`: family links, with the columns `type`, `a`, `b`, `status`, `source` and `citation`, the original record of the link where the source names it. A link to a parent with the source `records` and no `citation` rests on the child's own record. For `parent`, `a` is the parent and `b` is the child.
 - `about.json`: totals and sources.
 
 `id` is the number of the person's page: https://thehumantree.org/person/16725. The other fields are described at https://thehumantree.org/developers.
