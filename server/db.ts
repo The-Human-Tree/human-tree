@@ -1,9 +1,14 @@
 import pg from 'pg'
 import copy from 'pg-copy-streams'
-/** Online, the address of the database comes from the host. On this computer it is the local one. */
+/** The address of the database. Without one, a database on this computer. */
 const url = process.env.DATABASE_URL
 export const HOSTED = !!process.env.VERCEL
-export const DATA = process.env.DATA_DIR ?? '.cache'
+const at = url ? new URL(url) : null
+/** The database behind thehumantree.org, or another shared one: not on this computer, and not a spare one, whose name ends in _test. Whatever is written there is public at once. */
+export const LIVE = HOSTED || (!!at && !['localhost', '127.0.0.1', '[::1]'].includes(at.hostname) && !at.pathname.endsWith('_test'))
+/** For programs that fill or rebuild a database. */
+export const notLive = () => { if (LIVE) { console.error('This would change the live database, so nothing was done. Use a database whose name ends in _test.'); process.exit(1) } }
+export const DATA = process.env.DATA_DIR ?? (LIVE ? '.cache/web' : '.cache')
 export const pool = new pg.Pool({ ...(url ? { connectionString: url } : { host: 'localhost', port: 5544, user: 'humantree', database: 'humantree' }), max: HOSTED ? 5 : 12, idleTimeoutMillis: HOSTED ? 5_000 : 30_000 })
 pool.on('error', e => console.error('database connection lost:', e.message)) // an idle connection may be closed by the host
 export const q = async <T = any>(text: string, params: unknown[] = []): Promise<T[]> => (await pool.query(text, params as any[])).rows as T[]

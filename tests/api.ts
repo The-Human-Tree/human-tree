@@ -1,8 +1,10 @@
 /** Checks the open API, the MCP server and the links for uploads against a running server: node --import tsx tests/api.ts http://localhost:5181 */
 import assert from 'node:assert/strict'
+import { spare } from './spare.ts'
 import { EXAMPLE } from '../shared/prompts.ts'
 import spec from '../shared/openapi.json' with { type: 'json' }
 const base = process.argv[2] ?? 'http://localhost:5181', V = base + '/api/v1'
+if (!process.argv[2]) await spare(base + '/api')
 const get = async (p: string, o: RequestInit = {}) => { const r = await fetch(p.startsWith('http') ? p : V + p, o); const t = await r.text(); let j: any = null; try { j = JSON.parse(t) } catch { /* not JSON */ } return { s: r.status, t, j, h: r.headers } }
 const post = (p: string, b: unknown, h = {}) => get(p, { method: 'POST', headers: { 'content-type': 'application/json', ...h }, body: JSON.stringify(b) })
 const said = (x: string) => console.log('ok  ' + x)

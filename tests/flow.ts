@@ -1,6 +1,7 @@
 /** Walks through every kind of contribution against a running API, then undoes it all. Run: node --import tsx tests/flow.ts */
 import assert from 'node:assert/strict'
-const B = process.env.API ?? 'http://localhost:5181/api'; let token = ''
+import { spare } from './spare.ts'
+const B = process.env.API ?? 'http://localhost:5181/api'; let token = ''; await spare(B)
 const raw = async (p: string, body?: unknown, method = body ? 'POST' : 'GET', type = 'application/json') => { const r = await fetch(B + p, { method, headers: { ...(body ? { 'content-type': type } : {}), ...(token ? { 'x-contributor': token } : {}) }, body: body ? (typeof body === 'string' ? body : JSON.stringify(body)) : undefined }); return { status: r.status, json: (await r.json()) as any } }
 const ok = async (...a: Parameters<typeof raw>) => { const r = await raw(...a); assert.equal(r.status, 200, `${a[0]}: ${JSON.stringify(r.json)}`); return r.json }
 // only ever undoes this test's own changes, never someone else's

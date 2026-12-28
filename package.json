@@ -5,14 +5,15 @@
   "scripts": {
     "db:start": "node --env-file-if-exists=.env scripts/db.mjs start",
     "db:stop": "node --env-file-if-exists=.env scripts/db.mjs stop",
-    "db:psql": "psql -h localhost -p 5544 -U humantree humantree",
+    "db:psql": "node --env-file-if-exists=.env scripts/db.mjs psql",
     "sample": "npm run db:start && node --env-file-if-exists=.env --import tsx scripts/sample.ts",
     "server": "node --env-file-if-exists=.env --max-old-space-size=8192 --import tsx server/index.ts",
     "web": "vite",
     "dev": "npm run db:start && concurrently -k -n api,web -c blue,red \"npm run server\" \"npm run web\"",
     "build": "tsc --noEmit && vite build",
     "typecheck": "tsc --noEmit",
-    "test": "node --import tsx --test 'tests/*.test.ts'"
+    "test": "node --import tsx --test 'tests/*.test.ts'",
+    "test:site": "node --env-file-if-exists=.env.test --import tsx scripts/test-site.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.25.0",

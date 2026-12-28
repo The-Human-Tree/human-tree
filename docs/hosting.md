@@ -4,14 +4,22 @@ For whoever deploys thehumantree.org, or runs a copy of their own. You don't nee
 
 The site is at https://thehumantree.org. It runs on Vercel: a static website and one function, with a Postgres database. The function starts from `graph.bin`, a compressed copy of everyone's relationships made with the database (68 MB; Vercel's free plan accepts 100 MB), then follows the `revision` table, so that several copies stay in step.
 
-1. Make a clean copy of the database, without entries added by contributors and without the details of people who are hidden. No changes may be recorded in it yet.
-2. Copy `.cache/angle.bin` and `.cache/ring.bin` to `.cache/web`, then run `DATABASE_URL=... DATA_DIR=.cache/web node --max-old-space-size=8192 --import tsx scripts/graph-file.ts`.
-3. Load that same copy into the online database, and set `DATABASE_URL` in the Vercel project.
+1. Load the people into an online Postgres database, and set `DATABASE_URL` in the Vercel project. Put the same address in `.env`.
+2. Copy `.cache/angle.bin` and `.cache/ring.bin` to `.cache/web`, then make `graph.bin` and `start.json`, described below.
+3. Run `npm run dev`. It uses the online database, so whatever you change there is public at once.
 4. If the people have changed, make the homepage diagram again: `scripts/ring-pack.ts` with the same two settings, then `node scripts/ring-poster.ts` with `npm run dev` running.
 5. Make the pages for search engines, described below.
 6. Run `scripts/build-online.sh`, then `npx vercel deploy --prebuilt --prod --scope <team>`.
 
-If the online database is ever loaded afresh, make `graph.bin`, `start.json` and `pages.json` again from the same copy.
+## Making `graph.bin` again
+
+Do this after a large import or many merges, so that a new server has less to catch up with. `LAST_REVISION` is the highest number in the `revision` table when you start:
+
+```bash
+LAST_REVISION=... node --env-file=.env --max-old-space-size=8192 --import tsx scripts/graph-file.ts
+```
+
+It reads every relationship from the online database, which takes about half an hour over the internet. Nothing may be imported meanwhile. If the database is ever loaded afresh, make `pages.json` again too.
 
 How it stays fast:
 
@@ -29,10 +37,10 @@ The names in the homepage diagram are files in the site itself (`src/ring`). Whe
 
 About 1,200 pages are finished ahead of time: family trees at `/family-trees`, relationships between two people at `/related`, and lists at `/lists`. They answer questions people type into search engines. They never touch the database, so crawlers cost nothing. The millions of ordinary pages at `/person` and `/connect` are closed to crawlers in `public/robots.txt`, because each visit would wake the database.
 
-`scripts/pages/make.ts` chooses the pages and writes `pages.json` from the clean copy of the database. It takes about a minute:
+`scripts/pages/make.ts` chooses the pages and writes `pages.json` from the database:
 
 ```bash
-DATABASE_URL=... DATA_DIR=.cache/web node --max-old-space-size=8192 --import tsx scripts/pages/make.ts
+node --env-file=.env --max-old-space-size=8192 --import tsx scripts/pages/make.ts
 ```
 
 `scripts/build-online.sh` then draws them and writes the sitemap. They are packed into one small file and served by `server/pages.ts`, which Vercel keeps copies of until the public tree changes.
@@ -63,19 +71,19 @@ The rules cost nothing. The AI needs two settings in the Vercel project, and ask
 | `UPKEEP_BUDGET` | Dollars a month. It stops there until the next month |
 | `UPKEEP_MODEL`, `UPKEEP_LINK_MODEL` | Optional: other models for merges and edits, and for disputed links |
 
-Until it is tested, the AI only makes suggestions. The test runs on your computer against the clean copy, costs a few dollars and stops at `--limit`. Then copy the result, `upkeep_exam` in the `meta` table, to the online database:
+Until it is tested, the AI only makes suggestions. The test runs on your computer, only reads the public tree, costs a few dollars and stops at `--limit`. The result is kept as `upkeep_exam` in the `meta` table:
 
 ```bash
-DATABASE_URL=... node --env-file=.env --import tsx scripts/upkeep/exam.ts --ai --limit=8
+node --env-file=.env --import tsx scripts/upkeep/exam.ts --ai --limit=8
 ```
 
 Without `--ai` it measures the rules, which is free. On 27 December 2026 the rules were wrong in none of 93 merges with a known answer, so the true error is below about 3%. They mistook none of 5,179 healthy parents for a namesake.
 
-`scripts/upkeep/namesakes.ts` and `scripts/upkeep/pairs.ts` go through the whole tree at once, and are run after new records are loaded. Run them on the clean copy and online, then make `graph.bin` again with `LAST_REVISION` set to the last number in the online `revision` table.
+`scripts/upkeep/namesakes.ts` and `scripts/upkeep/pairs.ts` go through the whole tree at once, and are run after new records are loaded. Then make `graph.bin` again.
 
 ## Database changes
 
-`db/trees.sql`, `db/safety.sql`, `db/upkeep.sql` and `db/drafts.sql` are safe to repeat. The server runs them itself on your own computer. Online, run them by hand before deploying a version that needs them:
+`db/trees.sql`, `db/safety.sql`, `db/upkeep.sql` and `db/drafts.sql` are safe to repeat. The server runs them itself on a database on your own computer. On the live one, run them by hand before deploying a version that needs them:
 
 ```bash
 node --env-file=.env.online --import tsx scripts/migrate.ts

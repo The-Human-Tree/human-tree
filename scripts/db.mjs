@@ -1,7 +1,8 @@
-// Starts the database this computer has: the one named in DATABASE_URL, one kept in .pg, or a new one in Docker.
+// Starts the database to work with: the one named in DATABASE_URL, one kept in .pg, or a new one in Docker.
 import { existsSync } from 'node:fs'
 import { spawnSync } from 'node:child_process'
 const stop = process.argv[2] === 'stop', run = (cmd, args) => spawnSync(cmd, args, { stdio: 'inherit', env: { ...process.env, LC_ALL: 'en_US.UTF-8' } }).status
+if (process.argv[2] === 'psql') process.exit(run('psql', [process.env.DATABASE_URL || 'postgres://humantree@localhost:5544/humantree']) ?? 1)
 if (process.env.DATABASE_URL) process.exit(0)
 if (existsSync('.pg/data')) {
   const own = '/opt/homebrew/opt/postgresql@17/bin/pg_ctl', ctl = existsSync(own) ? own : 'pg_ctl'

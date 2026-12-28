@@ -3,7 +3,7 @@ import Fastify from 'fastify'
 import { randomBytes } from 'node:crypto'
 import { existsSync, readFileSync } from 'node:fs'
 import { Graph, PARENT, CHILD, SPOUSE, SIBLING } from './graph.ts'
-import { DATA, HOSTED, q, one, pool } from './db.ts'
+import { DATA, HOSTED, LIVE, q, one, pool } from './db.ts'
 import { citations, linkCitation } from '../shared/sources.ts'
 import { card, cards, contributor, rows, search, COLS } from './people.ts'
 import { candidates } from './match.ts'
@@ -28,10 +28,12 @@ import { legs, phrase, type Sex } from '../shared/kinship.ts'
 import type { Start } from '../scripts/graph-file.ts'
 import type { Card, Rel, Tree, TreeNode } from '../shared/types.ts'
 
-if (!HOSTED) for (const f of ['trees', 'safety', 'upkeep', 'drafts']) await q(readFileSync(new URL(`../db/${f}.sql`, import.meta.url), 'utf8')) // safe to repeat
+if (!LIVE) for (const f of ['trees', 'safety', 'upkeep', 'drafts']) await q(readFileSync(new URL(`../db/${f}.sql`, import.meta.url), 'utf8')) // safe to repeat
 export const app = Fastify({ bodyLimit: 40 << 20 })
-/** Online, the graph starts from a file made with the database, then takes in every change recorded since. */
-let g!: Graph; if (!HOSTED) { startAfter(Number((await one('select coalesce(max(id),0) n from revision'))!.n)); g = await Graph.load(); g.joinEdited() }
+/** Beside the live database, the graph starts from a file made with it, then takes in every change recorded since. */
+const FILE = HOSTED || (LIVE && existsSync(DATA + '/graph.bin') && existsSync(DATA + '/start.json'))
+if (LIVE && !HOSTED) console.log(`This is the live database: changes made here are public at once.${FILE ? '' : ` Reading everyone's relationships from it, which takes about half an hour. Copy graph.bin and start.json to ${DATA} to start faster.`}`)
+let g!: Graph; if (FILE && !HOSTED) g = Graph.open(DATA + '/graph.bin'); if (!FILE) { startAfter(Number((await one('select coalesce(max(id),0) n from revision'))!.n)); g = await Graph.load(); g.joinEdited() }
 const opened = HOSTED ? new Promise<void>((ok, no) => { const t = Date.now(), w = new Worker(new URL('./open-graph.mjs', import.meta.url), { workerData: DATA + '/graph.bin' }); w.once('message', f => { g = Graph.from(f); console.log(`graph ready in ${Date.now() - t} ms`); ok() }); w.once('error', no) }) : Promise.resolve()
 opened.catch(e => { console.error(e); process.exit(1) })
 /** These read only the database, so they never wait for the graph. */
@@ -61,14 +63,14 @@ if (HOSTED) {
   })
 }
 /** Online, waits until the graph is open and takes in what has changed, because the answer may be kept for everyone. */
-async function upToDate() { if (HOSTED) { await opened; if (await catchUp(g)) stats = null } }
+async function upToDate() { if (LIVE) { await opened; if (await catchUp(g)) stats = null } }
 const YEAR = new Date().getFullYear()
 const real = async (id: number) => { for (let i = 0; i < 9; i++) { const r = await one('select merged_into m from person where id=$1', [id]); if (!r) throw fail(404, 'No entry exists with this number'); if (!r.m) return id; id = r.m } return id }
 
 // ---------- reading ----------
 let stats: any = null, statsAt = 0
 /** Online, the totals of the original data come from a file, so that only what has changed since is counted. */
-const start = HOSTED ? JSON.parse(readFileSync(DATA + '/start.json', 'utf8')) as Start : null; if (start?.lastRevision) startAfter(start.lastRevision)
+const start = FILE ? JSON.parse(readFileSync(DATA + '/start.json', 'utf8')) as Start : null; if (start?.lastRevision) startAfter(start.lastRevision)
 /** Entries from the original data that were hidden since. The homepage diagram, whose names are part of the site, leaves them out. */
 const gone = async () => (await q(`select id from person where withheld and id in (select x::int from revision, jsonb_array_elements_text(before->'people') x where action='hide')`)).map(x => x.id as number)
 const count = async () => {
@@ -464,4 +466,5 @@ openApi(app, {
   finds: async id => findsOf(g, await real(id), null), learn: async code => { const d = await openDraft(code); return { tree: d, finds: await findsFor(g, d, null, 12) } },
 })
 app.setErrorHandler((e: any, _r, rep) => { const c = e.statusCode ?? 500; if (c >= 500) console.error(e); rep.code(c).send({ error: c >= 500 ? 'An internal error occurred. Try again.' : e.message }) })
+if (!LIVE) app.get('/api/spare', async () => true) // tells the tests that they may add and change entries here
 if (!HOSTED) { const port = Number(process.env.API_PORT ?? 5181); await app.listen({ port, host: '127.0.0.1' }); console.log(`api on http://localhost:${port}`) }

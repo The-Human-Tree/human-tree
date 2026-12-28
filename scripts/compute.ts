@@ -1,6 +1,7 @@
 /** Works out what the raw links imply: connected families, estimated birth years, who may be living, and positions on the rings. */
 import { Graph, PARENT, CHILD, saveAngles } from '../server/graph.ts'
-import { copyInts, copyIn, DATA, NONE, one, pool, q } from '../server/db.ts'
+import { copyInts, copyIn, DATA, NONE, notLive, one, pool, q } from '../server/db.ts'
+notLive()
 const THIS_YEAR = new Date().getFullYear(), LIFESPAN = 110
 const g = await Graph.load()
 const N = g.n

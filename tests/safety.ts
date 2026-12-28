@@ -2,9 +2,11 @@
  *  Start the API with TRUST_FORWARDED=1, so that the test can pretend to be several visitors, then run this with the same DATABASE_URL:
  *  node --import tsx tests/safety.ts */
 import assert from 'node:assert/strict'
+import { spare } from './spare.ts'
 import { one, pool, q } from '../server/db.ts'
 const API = process.env.API ?? 'http://localhost:5181/api', step = (s: string) => console.log('ok  ' + s), at = `10.${Date.now() % 250}.${Math.floor(Math.random() * 250)}.`
 if (!/_test$/.test((await one('select current_database() d'))!.d)) throw new Error('Use a database whose name ends in _test')
+await spare(API)
 type Who = { token: string; ip: string; id: number }
 const raw = async (w: Who | null, path: string, body?: unknown, method = body === undefined ? 'GET' : 'POST') => { const r = await fetch(API + path, { method, headers: { 'x-real-ip': w?.ip ?? at + 250, 'x-forwarded-for': w?.ip ?? at + 250, ...(w ? { 'x-contributor': w.token } : {}), ...(body === undefined ? {} : { 'content-type': 'application/json' }) }, body: body === undefined ? undefined : JSON.stringify(body) }); return { status: r.status, json: await r.json() as any } }
 const ok = async (w: Who | null, path: string, body?: unknown, method?: string) => { const r = await raw(w, path, body, method); assert.ok(r.status < 300, `${path}: ${r.status} ${JSON.stringify(r.json)}`); return r.json }

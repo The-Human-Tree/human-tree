@@ -1,10 +1,12 @@
 /** Automatic upkeep, against a running API on a spare copy of the database, with a stand-in for the AI. Run it like tests/safety.ts: node --import tsx tests/upkeep.ts */
 import assert from 'node:assert/strict'
+import { spare } from './spare.ts'
 import { createServer } from 'node:http'
 process.env.ANTHROPIC_API_KEY = 'test'; process.env.ANTHROPIC_BASE_URL = 'http://127.0.0.1:5197'; process.env.UPKEEP_BUDGET = '5'
 const { one, pool, q } = await import('../server/db.ts'), up = await import('../server/upkeep.ts'), { ask, MODELS, spent, VERSION } = await import('../server/ask.ts'), { refresh, sync } = await import('../server/wikidata.ts')
 const API = process.env.API ?? 'http://localhost:5181/api', step = (s: string) => console.log('ok  ' + s), at = `10.${Date.now() % 250}.${Math.floor(Math.random() * 250)}.`, tag = 'Zq' + Date.now().toString(36).replace(/\d/g, d => 'abcdefghij'[+d])
 if (!/_test$/.test((await one('select current_database() d'))!.d)) throw new Error('Use a database whose name ends in _test')
+await spare(API)
 let reply: any = null, status = 200; const seen: any[] = []
 const ai = createServer(async (r, w) => { let b = ''; for await (const c of r) b += c; seen.push(JSON.parse(b)); w.writeHead(status, { 'content-type': 'application/json' }); w.end(JSON.stringify(status === 200 ? { id: 'msg_1', type: 'message', role: 'assistant', model: 'fake', content: [{ type: 'text', text: JSON.stringify(reply) }], stop_reason: 'end_turn', stop_sequence: null, usage: { input_tokens: 1000, output_tokens: 100 } } : { type: 'error', error: { type: 'api_error', message: 'no' } })) }); await new Promise<void>(ok => ai.listen(5197, '127.0.0.1', ok))
 type Who = { token: string; ip: string }

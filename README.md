@@ -42,6 +42,8 @@ npm run dev
 
 Then open http://localhost:5180. `npm run db:stop` stops the database.
 
+If `DATABASE_URL` in `.env` is the live database, `npm run dev` shows the live tree, and whatever you change is public at once. [CLAUDE.md](CLAUDE.md) says how to work on it safely.
+
 The homepage diagram shows people from the full tree, so most of its points lead to entries that the sample doesn't have.
 
 The full set of 18 million people takes about 20 GB of disk. [Loading the full data](docs/architecture.md#loading-the-full-data) explains what you can rebuild yourself today.

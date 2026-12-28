@@ -71,7 +71,7 @@ White pages and link blue from the encyclopedia, greens from the tree.
 
 ## Loading the full data
 
-Start the database, then run:
+This fills an empty database on your own computer. It never touches the live one. Start the database, then run:
 
 ```bash
 scripts/01-fetch-wikidata.sh   # an hour or two: the service limits query time per hour
@@ -87,9 +87,8 @@ The load refuses to run once people have contributed, because it replaces everyt
 ## Tests
 
 ```bash
-npm test                          # kinship, dates, reading (against a stand-in), layout, who is hidden
-node --import tsx tests/api.ts    # the open API, uploads and MCP, against the running API
-node --import tsx tests/flow.ts   # every contribution flow, against the running API; undoes itself
+npm test            # kinship, dates, reading (against a stand-in), layout, who is hidden
+npm run test:site   # every kind of contribution, limits, administration, the open API and upkeep, on the sample
 ```
 
-`tests/safety.ts` covers limits, administration and requests. It leaves entries behind, so it only runs on a database whose name ends in `_test`. The top of the file says how to start it, and `.github/workflows/checks.yml` runs both on the sample.
+`npm run test:site` needs an empty Postgres database whose name ends in `_test`. Put its address in `.env.test` as `DATABASE_URL`. It loads the sample there, starts the site and runs `flow`, `api`, `safety` and `upkeep` in `tests`. They leave entries behind, so they refuse a server that uses the live database. `.github/workflows/checks.yml` runs the same tests for every change.

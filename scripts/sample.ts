@@ -1,8 +1,9 @@
 /** Fills an empty database with the sample people in db/sample. Run: npm run sample */
 import { existsSync, readFileSync, writeFileSync, mkdirSync } from 'node:fs'
 import { gunzipSync } from 'node:zlib'
-import { DATA, pool, q } from '../server/db.ts'
+import { DATA, notLive, pool, q } from '../server/db.ts'
 const read = (f: string): any[] => gunzipSync(readFileSync(new URL(`../db/sample/${f}.jsonl.gz`, import.meta.url))).toString().split('\n').map(l => JSON.parse(l)), sql = (f: string) => readFileSync(new URL(`../db/${f}.sql`, import.meta.url), 'utf8')
+notLive()
 const stop = async (why: string) => { console.log(why); await pool.end(); process.exit(0) }
 if ((await q(`select to_regclass('public.person') t`))[0].t && (await q('select 1 from person limit 1')).length) await stop('This database already has people in it, so nothing was changed.')
 if (existsSync(DATA + '/angle.bin') && !existsSync(DATA + '/sample')) await stop(`${DATA}/angle.bin belongs to another copy of the tree. Set DATA_DIR to an empty folder and run this again.`)
