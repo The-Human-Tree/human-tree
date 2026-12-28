@@ -38,7 +38,7 @@ cat > $OUT/config.json <<J
   { "src": "^/help/?$", "missing": [{ "type": "query", "key": "person" }, { "type": "query", "key": "show" }], "dest": "/help.html" },
   { "src": "^/add/?$", "missing": [{ "type": "query", "key": "step" }], "dest": "/add.html" },
   { "src": "^/connect/?$", "missing": [{ "type": "query", "key": "a" }, { "type": "query", "key": "b" }], "dest": "/connect.html" },
-  { "src": "^/(about|changes|ai|developers)/?$", "dest": "/$1.html" },
+  { "src": "^/(about|changes|ai|developers)/?$", "dest": "/\$1.html" },
   { "handle": "filesystem" },
   { "src": "/(.*)", "dest": "/shell.html" } ] }
 J
