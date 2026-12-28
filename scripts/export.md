@@ -22,4 +22,4 @@ Entries can be corrected or removed after a file is made. If you republish the d
 
 {sources}
 
-Each person and each link names its source in `source`, and `sourceId` is the number of the original record. Credit the sources you use, with the authors named at https://github.com/The-Human-Tree/human-tree/blob/main/docs/data.md. If you use them together, treat the whole as [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). Photographs on Wikimedia Commons have their own licenses.
+Each person and each link names its source in `source`, and `sourceId` is the number of the original record. For `records` it is the kind of record, the archive and the number there, such as `bsg:zar:0c0b…`, which is shown at `https://www.openarchieven.nl/zar:0c0b…`. Credit the sources you use, with the authors named at https://github.com/The-Human-Tree/human-tree/blob/main/docs/data.md. If you use them together, treat the whole as [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). Photographs on Wikimedia Commons have their own licenses.

@@ -7,5 +7,5 @@ export function Coverage() {
   const all = Object.fromEntries(SOURCES.map(([k]) => [k, rows.reduce((t, r) => t + r[k], 0)]))
   return <table className="coverage"><caption>People in each source, by the period in which they lived. The bars show each period’s share of the source.</caption>
     <thead><tr><th scope="col">Period</th>{SOURCES.map(([k, name]) => <th key={k} scope="col">{name}</th>)}</tr></thead>
-    <tbody>{rows.map(r => <tr key={r.upto}><th scope="row">{NAMES[r.upto]}</th>{SOURCES.map(([k]) => { const share = (100 * r[k]) / all[k]; return <td key={k} title={`${share < 1 ? 'Less than 1' : Math.round(share)}% of this source`}>{r[k] > 0 && <i aria-hidden="true" style={{ width: `${share * 0.6}%` }} />}<span>{n(r[k])}</span></td> })}</tr>)}</tbody></table>
+    <tbody>{rows.map(r => <tr key={r.upto}><th scope="row">{NAMES[r.upto]}</th>{SOURCES.map(([k]) => { const share = (100 * r[k]) / all[k]; return <td key={k} title={`${share < 1 ? 'Less than 1' : Math.round(share)}% of this source`}>{r[k] > 0 && <i aria-hidden="true" style={{ width: `${share * 0.9}%` }} />}<span>{n(r[k])}</span></td> })}</tr>)}</tbody></table>
 }

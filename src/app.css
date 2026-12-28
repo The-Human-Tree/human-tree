@@ -231,7 +231,7 @@ main{min-height:calc(100svh - 64px)}
 .leaf{z-index:1}.leaf:focus-visible{outline:none}.leaf:focus-visible .face{outline:3px solid var(--link);outline-offset:6px}.leaf.root:focus-visible .face{outline-offset:9px}
 .sheet:focus{outline:none}
 .coverage{width:100%;border-collapse:collapse;margin-top:1.6rem}.coverage caption{text-align:left;color:var(--muted);padding-bottom:.7rem}.coverage th,.coverage td{text-align:left;font-weight:400;padding:.38rem .6rem .38rem 0;border-top:1px solid var(--line)}.coverage thead th{font-weight:600;border-top:0}.coverage tbody th{white-space:nowrap;width:8.2em;color:var(--muted)}.coverage td{width:42%}.coverage td i{display:inline-block;vertical-align:-1px;height:14px;min-width:2px;margin-right:.5rem;border-radius:0 4px 4px 0;background:var(--leaf)}.coverage tr:hover td i{background:var(--trunk)}
-@media(max-width:560px){.coverage{font-size:var(--t-s,.9rem)}.coverage td i{display:block;margin-bottom:3px;height:8px}.coverage tbody th{width:6.4em}}
+.coverage{table-layout:fixed}.coverage td i{display:block;margin-bottom:3px;height:8px}.coverage thead th{vertical-align:bottom;overflow-wrap:break-word}.coverage thead th:first-child{width:7.2em}@media(max-width:560px){.coverage{font-size:var(--t-s,.9rem)}.coverage thead th:first-child{width:5.6em}}
 /* Use with AI */
 .brand-mark{flex:none}.hero-add{display:flex;flex-wrap:wrap;gap:.7rem}
 .copy{gap:.5em}.swap-text{display:inline-grid;justify-items:start}.swap-text>*{grid-area:1/1}.swap-text .off{visibility:hidden}
