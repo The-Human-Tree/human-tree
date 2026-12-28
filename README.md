@@ -2,7 +2,7 @@
 
 A free, open project to map everyone who has ever lived in a single family tree: [thehumantree.org](https://thehumantree.org)
 
-An estimated 117 billion people have ever been born. Human Tree has records of about 11 million of them so far, from Wikidata and the civil records of the Netherlands and Suriname. Anyone can add their family, correct a mistake or join two records of the same person.
+An estimated 117 billion people have ever been born. Human Tree has records of about 18 million of them so far, from Wikidata and the civil records of the Netherlands, Belgium and Suriname. Anyone can add their family, correct a mistake or join two records of the same person.
 
 There are no ads, nothing is for sale, and the code is open. Read [what we promise](GOVERNANCE.md#what-we-promise).
 
@@ -44,7 +44,7 @@ Then open http://localhost:5180. `npm run db:stop` stops the database.
 
 The homepage diagram shows people from the full tree, so most of its points lead to entries that the sample doesn't have.
 
-The full set of 11 million people takes about 20 GB of disk. [Loading the full data](docs/architecture.md#loading-the-full-data) explains what you can rebuild yourself today.
+The full set of 18 million people takes about 20 GB of disk. [Loading the full data](docs/architecture.md#loading-the-full-data) explains what you can rebuild yourself today.
 
 ### Reading documents
 

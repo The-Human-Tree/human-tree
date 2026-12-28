@@ -70,25 +70,29 @@ export class Graph {
     this.fromA = new Uint32Array(this.cap + 1); this.fromB = new Uint32Array(this.cap + 1)
     this.viaA = new Uint8Array(this.cap + 1); this.viaB = new Uint8Array(this.cap + 1)
   }
-  /** Someone with a lower number to compare each person with: a parent if possible. Parents are listed first in the file. */
+  /** Someone with a lower number to compare each person with: the person before them if they have a parent in common, or else a parent if possible. */
   private *guess(n: number): Generator<[x: number, ref: number, kind: number]> {
-    const { off, nbr, kind } = this
-    for (let x = 1; x < n; x++) { let ref = 0, k = 9; for (let e = off[x]; e < off[x + 1]; e++) if (nbr[e] < x && (kind[e] < k || (kind[e] === k && nbr[e] < ref))) { k = kind[e]; ref = nbr[e] } yield [x, ref, k] }
+    const { off, nbr, kind } = this; let last = 0
+    for (let x = 1; x < n; x++) { let ref = 0, k = 9; for (let e = off[x]; e < off[x + 1]; e++) if (nbr[e] < x && (kind[e] < k || (kind[e] === k && nbr[e] < ref))) { k = kind[e]; ref = nbr[e] } const same = k === PARENT && ref === last; last = k === PARENT ? ref : 0; yield same ? [x, x - 1, SIBLING] : [x, ref, k] }
   }
   /** Writes the graph as one small file, so that a server can start in a moment without reading every row. Vercel accepts uploads of up to 100 MB.
    *  Years and positions are written as the difference from a relative's, which is small, and a family's number is written once. Families must be whole: call joinEdited first. */
   save(path: string) {
     const n = this.n + 1, parts: Uint8Array[] = [], put = (x: Uint8Array) => { const z = zstdCompressSync(x, { params: { [constants.ZSTD_c_compressionLevel]: 15 } }), h = Buffer.alloc(8); h.writeUInt32LE(z.length, 0); h.writeUInt32LE(x.length, 4); parts.push(h, z) }
-    // each person's parents, then each marriage and pair of siblings once, as distances between neighbouring numbers
-    for (const kind of [PARENT, SPOUSE, SIBLING]) {
-      const count = new Uint8Array(n), out = Buffer.alloc(this.edges * 5 + 16); let p = 0, before = 0
+    // each marriage and pair of siblings once, and each person's parents, as distances between neighbouring numbers
+    const later = (x: number, k: number) => { const l: number[] = []; for (let e = this.off[x]; e < this.off[x + 1]; e++) if (this.kind[e] === k && (k === PARENT || this.nbr[e] > x)) l.push(this.nbr[e]); return l.sort((a, b) => a - b) }
+    for (const kind of [SPOUSE, SIBLING, PARENT]) {
+      const count = new Uint8Array(n), out = Buffer.alloc(this.edges * 5 + 16), second = new Uint8Array(kind === PARENT ? n : 0); let p = 0, before = 0, two = 0
+      const add = (d: number, extra = -1) => { let v = d >= 0 ? d * 2 : -d * 2 - 1; if (extra >= 0) v = v * 2 + extra; while (v > 127) { out[p++] = (v % 128) | 128; v = Math.floor(v / 128) } out[p++] = v }
       for (let x = 1; x < n; x++) {
-        const l: number[] = []; for (let e = this.off[x]; e < this.off[x + 1]; e++) if (this.kind[e] === kind && (kind === PARENT || this.nbr[e] > x)) l.push(this.nbr[e])
-        if (l.length > 255) throw new Error(`Entry ${x} has too many relatives of one kind`); count[x] = l.length; l.sort((a, b) => a - b); let prev = x
-        // brothers and sisters often follow each other, so an even number is the distance to the same person as last time
-        for (const y of l) { const near = Math.abs(y - before) < Math.abs(y - prev) && prev === x && kind === PARENT, from = near ? before : prev, d = y - from; let v = (d >= 0 ? d * 2 : -d * 2 - 1); if (prev === x && kind === PARENT) { v = v * 2 + (near ? 0 : 1); before = y } prev = y; while (v > 127) { out[p++] = (v % 128) | 128; v = Math.floor(v / 128) } out[p++] = v }
+        const l = later(x, kind); if (l.length > 255) throw new Error(`Entry ${x} has too many relatives of one kind`); count[x] = l.length; if (!l.length) continue
+        if (kind !== PARENT) { let prev = x; for (const y of l) { add(y - prev); prev = y } continue }
+        // brothers and sisters often follow each other, so an odd number is counted from the person, and an even one from the first parent of the last person who had any
+        const near = Math.abs(l[0] - before) < Math.abs(l[0] - x); add(l[0] - (near ? before : x), near ? 0 : 1); before = l[0]
+        // the second parent is usually married to the first: then only which marriage it was is written
+        if (l.length > 1) { const m = later(l[0], SPOUSE).indexOf(l[1]) + 1; second[two++] = m < 256 ? m : 0; for (let i = m && m < 256 ? 2 : 1; i < l.length; i++) add(l[i] - l[i - 1]) }
       }
-      put(count); put(out.subarray(0, p))
+      put(count); put(out.subarray(0, p)); if (kind === PARENT) put(second.subarray(0, two))
     }
     const est = new Uint16Array(n), angle = new Uint16Array(n), round = new Uint16Array(n), fam: number[] = [], done = new Uint8Array(this.n + 1), queue = new Uint32Array(n)
     for (let i = 0; i < n; i++) round[i] = this.angle[i] < 0 ? 65535 : Math.round(this.angle[i] * 65534)
@@ -110,13 +114,18 @@ export class Graph {
     const take = () => { const z = b.readUInt32LE(at), len = b.readUInt32LE(at + 4); at += 8 + z; return new Uint8Array(zstdDecompressSync(b.subarray(at - z, at), { maxOutputLength: len + 1 })) }
     g.n = g.base = b.readUInt32LE(0); g.edges = b.readUInt32LE(4); g.cap = g.n + SPARE; const n = g.n + 1, cap = g.cap + 1
     const A = new Uint32Array(g.edges), B = new Uint32Array(g.edges), K = new Uint8Array(g.edges), pos = new Uint32Array(cap + 1); let e = 0
-    for (const kind of [PARENT, SPOUSE, SIBLING]) {
-      const count = take(), d = take(); let p = 0, before = 0
-      for (let x = 1; x < n; x++) for (let c = count[x], k = c, y = x; k > 0; k--) {
-        let i = d[p++], v = i & 127, s = 128; while (i > 127) { i = d[p++]; v += (i & 127) * s; s *= 128 }
-        if (k === c && kind === PARENT) { if (!(v & 1)) y = before; v = Math.floor(v / 2) }
-        y += v & 1 ? -(v + 1) / 2 : v / 2; if (k === c && kind === PARENT) before = y
-        A[e] = x; B[e] = y; K[e++] = kind; pos[x]++; pos[y]++
+    const first = new Uint32Array(n) // where each person's marriages start
+    for (const kind of [SPOUSE, SIBLING, PARENT]) {
+      const count = take(), d = take(), second = kind === PARENT ? take() : null; let p = 0, before = 0, two = 0
+      const read = () => { let i = d[p++], v = i & 127, s = 128; while (i > 127) { i = d[p++]; v += (i & 127) * s; s *= 128 } return v }, away = (v: number) => (v & 1 ? -(v + 1) / 2 : v / 2)
+      for (let x = 1; x < n; x++) {
+        const c = count[x]; if (kind === SPOUSE) first[x] = e; let y = x
+        for (let k = 0; k < c; k++) {
+          if (second && k === 0) { const v = read(); y = (v & 1 ? x : before) + away(Math.floor(v / 2)); before = y }
+          else if (second && k === 1) { const m = second[two++]; y = m ? B[first[y] + m - 1] : y + away(read()) }
+          else y += away(read())
+          A[e] = x; B[e] = y; K[e++] = kind; pos[x]++; pos[y]++
+        }
       }
     }
     if (e !== g.edges) throw new Error('The graph file is incomplete')

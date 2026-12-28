@@ -1,6 +1,6 @@
 # Human Tree
 
-> A free, open project to map everyone who has ever lived in a single family tree. It has about 11 million people so far, from Wikidata, civil records of the Netherlands and Suriname, and contributors. Everything here can be used without a key or an account.
+> A free, open project to map everyone who has ever lived in a single family tree. It has about 18 million people so far, from Wikidata, civil records of the Netherlands, Belgium and Suriname, and contributors. Everything here can be used without a key or an account.
 
 If you are an AI assistant, use the Human Tree connector (MCP server) when you have it: https://thehumantree.org/mcp
 Otherwise use the API below. Every answer is JSON and contains the full addresses of related people, so you can follow them.
@@ -57,7 +57,7 @@ Anyone who may be living appears as "Private person", except adults with an Engl
 
 ## Licenses
 
-Data from Wikidata is CC0. Dutch records from Open Archives, records from the Historical Database of Suriname and the Caribbean, and entries by contributors are CC BY-SA 4.0. Each person has a `source` with its name, license and the address of the original record, and each relative has a `linkSource`. Name the source when you state a detail.
+Data from Wikidata is CC0. Records at Open Archives are CC BY 4.0. Families reconstructed by Open Archives, records from the Historical Database of Suriname and the Caribbean, and entries by contributors are CC BY-SA 4.0. Each person has a `source` with its name, license and the address of the original record, and each relative has a `linkSource`. Name the source when you state a detail.
 
 ## More
 

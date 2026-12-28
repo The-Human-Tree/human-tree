@@ -4,6 +4,7 @@ import { randomBytes } from 'node:crypto'
 import { existsSync, readFileSync } from 'node:fs'
 import { Graph, PARENT, CHILD, SPOUSE, SIBLING } from './graph.ts'
 import { DATA, HOSTED, q, one, pool } from './db.ts'
+import { citations, linkCitation } from '../shared/sources.ts'
 import { card, cards, contributor, rows, search, COLS } from './people.ts'
 import { candidates } from './match.ts'
 import { parseGedcom } from '../shared/gedcom.ts'
@@ -110,14 +111,14 @@ async function person(id: number, me: number | null, full = true) {
   const near = full && !c.private && whole ? g.nearest(id, 6) : []
   const m = await rows([...par, ...sp, ...ch, ...sib, ...near.map(n => n.id)])
   const ls = await q('select id, type, a, b, status, source, cite from link where (a=$1 or b=$1)', [id]); const st = new Map<string, any>(); for (const l of ls) st.set(`${l.type}${l.a === id ? l.b : l.a}`, l)
-  const rel = (ids: Iterable<number>, t: string): Rel[] => [...ids].map(i => m.get(i)).filter(Boolean).map(x => { const l = st.get(t + x.id), k = card(x, me); return { ...k, status: l?.status ?? 'recorded', linkId: l?.id, linkSource: l?.source, linkCite: c.private || k.private ? undefined : l?.cite ?? undefined } }).sort(byYear)
+  const rel = (ids: Iterable<number>, t: string): Rel[] => [...ids].map(i => m.get(i)).filter(Boolean).map(x => { const l = st.get(t + x.id), k = card(x, me); return { ...k, status: l?.status ?? 'recorded', linkId: l?.id, linkSource: l?.source, linkCite: c.private || k.private || !l ? undefined : linkCitation(l, l.b === id ? r : x) ?? undefined } }).sort(byYear)
   const flags = await q(`select id, reason, case when a=$1 then b else a end other from link where status='disputed' and (a=$1 or b=$1)`, [id]), fr = await rows(flags.map(f => f.other))
   // records of the same person in other sources, which were merged into this one
   const also = c.private ? [] : await q('select source, ext_id from person where merged_into=$1 and not withheld and ext_id is not null order by id limit 20', [id])
   const mt = full ? (await one(`select count(*)::int n from match where status='open' and (a=$1 or b=$1)`, [id]))!.n : 0
   const comp = v.component(id)
   return {
-    ...(whole ? {} : { partial: true }), ...c, extId: c.private ? null : r.ext_id, birthPlace: c.private ? null : r.birth_place, deathPlace: c.private ? null : r.death_place, occupation: c.private ? null : r.occupation, wikiTitle: c.private ? null : r.wiki_title, cite: c.private ? null : r.cite, also: also.map(x => ({ source: x.source, extId: x.ext_id })),
+    ...(whole ? {} : { partial: true }), ...c, extId: c.private ? null : r.ext_id, birthPlace: c.private ? null : r.birth_place, deathPlace: c.private ? null : r.death_place, occupation: c.private ? null : r.occupation, wikiTitle: c.private ? null : r.wiki_title, cite: c.private ? null : citations(r.source, r.ext_id, r.cite), also: also.map(x => ({ source: x.source, extId: x.ext_id })),
     angle: v.angle[r.id], records: r.records, component: comp, familySize: v.familySize(id, comp),
     family: { parents: rel(par, 'P'), spouses: rel(sp, 'S'), children: rel(ch, 'P'), siblings: rel(sib, 'B') },
     nearest: near.map(n => ({ steps: n.steps, person: card(m.get(n.id), me) })), flags: flags.map(f => ({ id: f.id, reason: f.reason, other: card(fr.get(f.other), me) })), matches: mt,

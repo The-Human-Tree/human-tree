@@ -28,7 +28,7 @@ The JSON looks like this:
 ${shape}
 
 For "parent", a is the parent and b is the child. Join brothers and sisters through their parents. Write months as words. Set "deceased" to true for anyone who has died without a known date.`
-export const EXPLORE = `Help me explore Human Tree (${SITE}), a free, open family tree with about 11 million people so far.
+export const EXPLORE = `Help me explore Human Tree (${SITE}), a free, open family tree with about 18 million people so far.
 
 Use the Human Tree connector if it is available. Otherwise read ${SITE}/llms.txt, which explains the open API. For example: ${SITE}/api/v1/search?q=Charles+Darwin+1809
 

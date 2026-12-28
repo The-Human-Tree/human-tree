@@ -8,9 +8,10 @@ Every person has a `source`, and every link has its own. `shared/sources.ts` lis
 | --- | --- | --- | --- | --- | --- |
 | `wikidata` | [Wikidata](https://www.wikidata.org), refreshed daily | CC0 | December 2026 | 2,159,771 | `scripts/01-fetch-wikidata.sh` |
 | `openarchives` | [Open Archives](https://www.openarchieven.nl) person reconstructions | CC BY-SA 4.0 | December 2026 | 8,837,648 | [scripts/dutch](../scripts/dutch/README.md) |
+| `records` | [Records at Open Archives](https://www.openarchieven.nl/exports/csv/) from 211 Dutch and Belgian archives. `shared/archives.json` lists them | CC BY 4.0 | 28 December 2026 | 6,881,269 | [scripts/archives](../scripts/archives/README.md) |
 | `suriname` | Historical Database of Suriname and the Caribbean: [registers](https://doi.org/10.34894/GCBFGN), [births](https://doi.org/10.34894/C1JFVN), [deaths](https://doi.org/10.34894/YXUN2V) | CC BY-SA 4.0 | 28 December 2026 | 171,336 | [scripts/suriname](../scripts/suriname/README.md) |
 
-The records behind a person from Open Archives are listed on their page there, which each entry links to.
+The records behind a person with the source `openarchives` are listed on their page at Open Archives, which each entry links to. A date of birth or death that was added later from a record has that record in `cite`. An entry with the source `records` names and links each of its records, with the archive that holds it.
 
 ## Looked at and not used
 

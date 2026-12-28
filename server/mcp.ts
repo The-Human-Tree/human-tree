@@ -4,7 +4,7 @@ import type { FastifyRequest } from 'fastify'
 import { z } from 'zod'
 import { FIELDS, MOST } from '../shared/incoming.ts'
 import type { Answers } from './api.ts'
-const ABOUT = `Human Tree (https://thehumantree.org) is a free, open project to map everyone who has ever lived in one family tree. It holds about 11 million people so far, mostly from Wikidata and Dutch civil records, and anyone can add their family.
+const ABOUT = `Human Tree (https://thehumantree.org) is a free, open project to map everyone who has ever lived in one family tree. It holds about 18 million people so far, mostly from Wikidata and Dutch civil records, and anyone can add their family.
 
 Looking things up: begin with search_people. Every person has an id, a url to show the person you are talking with, and a source with its license and the original record. Name the source when you state a detail. Link to the url when you mention someone. A link marked "probable" was matched by a program and may be wrong, so say so. People who may be living appear as "Private person"; never try to work out who they are.
 

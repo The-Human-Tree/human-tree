@@ -3,7 +3,7 @@
 import { createWriteStream, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { once } from 'node:events'
 import { createGzip } from 'node:zlib'
-import { SOURCES } from '../shared/sources.ts'
+import { citation, SOURCES } from '../shared/sources.ts'
 import { show } from '../server/api.ts'
 import { one, pool, q } from '../server/db.ts'
 import { card, COLS, type Row } from '../server/people.ts'
@@ -25,15 +25,15 @@ for await (const part of each(from => `select ${COLS} from person where id>${fro
     const c = card(r); count.people++; count.bySource[r.source] = (count.bySource[r.source] ?? 0) + 1
     if (c.private) { count.private++; hidden.add(r.id); s += `{"id":${r.id},"private":true}\n`; continue }
     const { url, details, source, ...p } = show(c, r) as Record<string, unknown>
-    s += JSON.stringify({ ...p, image: c.image ? `https://upload.wikimedia.org/wikipedia/commons/${c.image}` : undefined, source: r.source, sourceId: r.ext_id ?? undefined, citation: r.cite ?? undefined, otherSources: also.get(r.id) }) + '\n'
+    s += JSON.stringify({ ...p, image: c.image ? `https://upload.wikimedia.org/wikipedia/commons/${c.image}` : undefined, source: r.source, sourceId: r.ext_id ?? undefined, citation: citation(r.cite) ?? undefined, otherSources: also.get(r.id) }) + '\n'
   }
   await people.write(s)
 }
 await people.end()
 // the record behind a link can name both people, so it is left out when either is hidden
 const links = file('links.csv.gz'); await links.write('type,a,b,status,source,citation\n')
-for await (const part of each(from => `select id, type, a, b, status, source, cite from link where id>${from} order by id limit ${EACH * 2}`)) {
-  let s = ''; for (const l of part) { const a = now(l.a), b = now(l.b); if (a === b) continue; if (l.status === 'disputed') count.disputedLinks++; else count.familyLinks++; s += `${l.type === 'P' ? 'parent' : 'spouse'},${a},${b},${l.status},${l.source},${l.cite && !hidden.has(a) && !hidden.has(b) ? `"${l.cite.replaceAll('"', '""').replace(/\s+/g, ' ')}"` : ''}\n` }
+for await (const part of each(from => `select l.id, l.type, l.a, l.b, l.status, l.source, case when l.cite is null and l.type='P' and l.source='records' then c.ext_id else l.cite end cite from link l left join person c on c.id=l.b and l.source='records' where l.id>${from} order by l.id limit ${EACH * 2}`)) {
+  let s = ''; for (const l of part) { const a = now(l.a), b = now(l.b); if (a === b) continue; if (l.status === 'disputed') count.disputedLinks++; else count.familyLinks++; s += `${l.type === 'P' ? 'parent' : 'spouse'},${a},${b},${l.status},${l.source},${l.cite && !hidden.has(a) && !hidden.has(b) ? `"${citation(l.cite)!.replaceAll('"', '""').replace(/\s+/g, ' ')}"` : ''}\n` }
   await links.write(s)
 }
 await links.end()

@@ -4,7 +4,7 @@ import type { Card, Finds, Person, PathResult, Stats, Tree } from '../shared/typ
 import { facts } from '../shared/facts.ts'
 import { gedcom, living, years, type Draft, type TreePerson } from '../shared/tree.ts'
 import spec from '../shared/openapi.json' with { type: 'json' }
-import { recordOf, SOURCES } from '../shared/sources.ts'
+import { citations, recordOf, SOURCES } from '../shared/sources.ts'
 import { cards, rows, type Row } from './people.ts'
 import { talk } from './mcp.ts'
 const SITE = 'https://thehumantree.org', API = SITE + '/api/v1'
@@ -18,7 +18,7 @@ export type Tools = {
 /** Where a record comes from: its source, the license, and the original record if it has an address. */
 const origin = (source: string, ext?: string | null) => { const s = SOURCES[source]; return trim({ name: s?.name ?? source, license: s?.license, url: recordOf(source, ext) }) }
 const about = (source: string) => { const s = SOURCES[source]; return s ? { name: s.name, about: s.about, license: s.license, licenseUrl: s.licenseUrl, url: s.url } : { name: source } }
-const cited = (source: string, r: Row) => [SOURCES[source]?.name ?? source, recordOf(source, r.ext_id) ?? r.cite].filter(Boolean).join(', ')
+const cited = (source: string, r: Row) => [SOURCES[source]?.name ?? source, source === 'records' ? citations(source, r.ext_id, r.cite) : recordOf(source, r.ext_id) ?? r.cite].filter(Boolean).join(', ')
 /** Leaves out whatever is empty, so that answers stay short. */
 const trim = <T extends object>(o: T) => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== null && v !== undefined && v !== '' && !(Array.isArray(v) && !v.length))) as Partial<T>
 const links = (id: number) => ({ url: `${SITE}/person/${id}`, details: `${API}/people/${id}` })
@@ -28,7 +28,7 @@ export function show(c: Card & { place?: string | null }, r?: Row) {
   return trim({
     id: c.id, name: c.name, sex: c.sex === 'U' ? null : c.sex, birthDate: c.born, deathDate: c.died, estimatedBirthYear: c.born ? null : c.est, birthPlace: r?.birth_place ?? c.place, deathPlace: r?.death_place, occupation: r?.occupation, description: c.description === r?.occupation ? null : c.description,
     mayBeLiving: c.living || null, wikipedia: r?.wiki_title,
-    source: r ? { ...origin(c.source, r.ext_id), ...(r.cite ? { citation: r.cite } : {}) } : null, ...links(c.id),
+    source: r ? { ...origin(c.source, r.ext_id), ...(citations(c.source, r.ext_id, r.cite) ? { citation: citations(c.source, r.ext_id, r.cite) } : {}) } : null, ...links(c.id),
   })
 }
 const many = async (list: (Card & { place?: string | null })[]) => { const m = await rows(list.filter(c => !c.private).map(c => c.id)); return list.map(c => show(c, m.get(c.id))) }

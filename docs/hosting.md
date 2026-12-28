@@ -2,7 +2,7 @@
 
 For whoever deploys thehumantree.org, or runs a copy of their own. You don't need any of this to contribute.
 
-The site is at https://thehumantree.org. It runs on Vercel: a static website and one function, with a Postgres database. The function starts from `graph.bin`, a compressed copy of everyone's relationships made with the database (84 MB; Vercel's free plan accepts 100 MB), then follows the `revision` table, so that several copies stay in step.
+The site is at https://thehumantree.org. It runs on Vercel: a static website and one function, with a Postgres database. The function starts from `graph.bin`, a compressed copy of everyone's relationships made with the database (68 MB; Vercel's free plan accepts 100 MB), then follows the `revision` table, so that several copies stay in step.
 
 1. Make a clean copy of the database, without entries added by contributors and without the details of people who are hidden. No changes may be recorded in it yet.
 2. Copy `.cache/angle.bin` and `.cache/ring.bin` to `.cache/web`, then run `DATABASE_URL=... DATA_DIR=.cache/web node --max-old-space-size=8192 --import tsx scripts/graph-file.ts`.
