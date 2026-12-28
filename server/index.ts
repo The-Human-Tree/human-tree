@@ -20,6 +20,7 @@ import { inWords, type Because } from './judge.ts'
 import { refresh } from './wikidata.ts'
 import { dropDraft, keepFamily, openDraft, tidyDrafts } from './drafts.ts'
 import { openApi } from './api.ts'
+import { findsFor, findsOf } from './finds.ts'
 import { Nearby, type View } from './nearby.ts'
 import { allow, allowOne, paused, visitor, type Me } from './safety.ts'
 import { legs, phrase, type Sex } from '../shared/kinship.ts'
@@ -245,12 +246,9 @@ async function compare(people: In[], me: number | null) {
 }
 const listOf = (r: any) => { const p = r.body?.people; if (!Array.isArray(p) || p.length > 20_000) throw fail(400, 'No people were entered'); return p as In[] }
 app.post('/api/compare', async (r: any) => compare(listOf(r), (await who(r))?.id ?? null))
-/** What publishing could connect to, as counts only. Names wait until the tree is made public. */
-app.post('/api/gain', async (r: any) => {
-  const { matches, checked } = await compare(listOf(r), (await who(r))?.id ?? null), ids = [...new Set(Object.values(matches).map(c => c[0].person.id))]
-  const size = Math.max(0, ...ids.map(i => g.familySize(i))), near = ids.slice(0, 12).map(i => g.fame[i] >= 60 ? 0 : g.nearest(i, 1)[0]?.steps).filter((x): x is number => x != null)
-  return { checked, matches: Object.keys(matches).length, family: size, notable: near.length ? Math.min(...near) : null }
-})
+/** What a family that is not public can learn. Nothing sent here is kept. */
+app.post('/api/finds', async (r: any) => findsFor(g, tidy(r.body), (await who(r))?.id ?? null))
+app.get('/api/finds/:id', async (r: any) => findsOf(g, await real(num(r.params.id)), (await who(r))?.id ?? null))
 
 // ---------- family trees kept by one contributor ----------
 // A private tree lives only in this table. Nothing in it reaches the person, link or search tables until its owner publishes it.
@@ -458,6 +456,7 @@ app.delete('/api/drafts', async (r: any) => { await dropDraft(r.headers['x-draft
 openApi(app, {
   ready: upToDate, id: num, stats: async () => { if (!stats) await count(); return stats }, person: async id => person(await real(id), null), tree: (id, up, down) => treeOf(id, null, { up, down }), path: (a, b) => pathOf(a, b, null),
   search: (text, limit) => search(text, null, { limit }), compare: people => compare(people as In[], null), family: (body, r) => keepFamily(body, visitor(address(r))),
+  finds: async id => findsOf(g, await real(id), null), learn: async code => { const d = await openDraft(code); return { tree: d, finds: await findsFor(g, d, null, 12) } },
 })
 app.setErrorHandler((e: any, _r, rep) => { const c = e.statusCode ?? 500; if (c >= 500) console.error(e); rep.code(c).send({ error: c >= 500 ? 'An internal error occurred. Try again.' : e.message }) })
 if (!HOSTED) { const port = Number(process.env.API_PORT ?? 5181); await app.listen({ port, host: '127.0.0.1' }); console.log(`api on http://localhost:${port}`) }

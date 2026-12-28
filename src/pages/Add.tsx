@@ -1,25 +1,27 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router'
 import type { Draft } from '../../shared/tree.ts'
+import type { Card } from '../../shared/types.ts'
 import { gedText, parseGedcom } from '../../shared/gedcom.ts'
 import { readFamily } from '../../shared/incoming.ts'
 import { ADD } from '../../shared/prompts.ts'
 import { CopyButton } from '../ui/AskAI.tsx'
 import { Mark } from '../ui/brands.tsx'
 import { lines, plural, useApi, useTitle } from '../lib.ts'
-import { Bone, Wait } from '../ui/bits.tsx'
+import { Bone, Face, Wait } from '../ui/bits.tsx'
 import { Icon, IconButton } from '../ui/kit.tsx'
 import { ByHand, DRAFT } from '../ui/ByHand.tsx'
 import { Done, Share, type Out } from '../ui/Share.tsx'
 import { Review, type Doc } from '../ui/Review.tsx'
 import { arrived, asTyped, codeOf, keepDraft, loadDraft, received } from '../ui/draft.ts'
+import { HOME } from '../start/paths.ts'
 import { SAMPLE, SAMPLE_DOC } from '../sample.ts'
 type Picked = Doc & { id: number; data: string; send: string }
 // The steps are kept in the address, so the browser's Back button moves between them.
 export default function Add() {
   const [q, setQ] = useSearchParams(), nav = useNavigate(), step = q.get('step'), id = Number(q.get('tree')) || undefined, sample = q.has('sample'), additions = q.has('more')
   const [tree, setTree] = useState<Draft | null>(() => (sample ? structuredClone(SAMPLE) : loadDraft(id))), [docs, setDocs] = useState<Doc[]>(sample ? [SAMPLE_DOC] : []), [out, setOut] = useState<Out | null>(null), { data: me, isPending } = useApi<{ name: string; mePerson: number | null } | null>('/me')
-  const title = step === 'share' ? (additions ? 'Add to your public tree' : 'Who can see this tree?') : step === 'check' ? 'Check the tree' : step === 'hand' ? 'Enter a family by hand' : step === 'paste' ? 'Paste a family tree' : 'Add a family tree'; useTitle(title)
+  const title = step === 'share' ? (additions ? 'Add to your public tree' : 'What this tree shows') : step === 'check' ? 'Check the tree' : step === 'hand' ? 'Enter a family by hand' : step === 'paste' ? 'Paste a family tree' : 'Add a family tree'; useTitle(title)
   useEffect(() => { if (sample && !tree?.sample) { setTree(structuredClone(SAMPLE)); setDocs([SAMPLE_DOC]) } else if (!sample && tree?.sample) { setTree(loadDraft(id)); setDocs([]) } }, [sample])
   useEffect(() => { window.scrollTo(0, 0) }, [step])
   const to = (s: string, extra: Record<string, string> = {}) => setQ({ step: s, ...(sample ? { sample: '1' } : {}), ...(id ? { tree: String(id) } : {}), ...extra })
@@ -32,13 +34,13 @@ export default function Add() {
   if (sent) return <div className="page add"><Arrival key={sent} code={sent} onOpen={d => { setNotes([]); begin(d, []) }} /></div>
   const working = tree && (step === 'check' || step === 'share')
   return <div className="page add">
-    {(working || step === 'hand') && <ol className="trail" aria-label="Progress">{['Add', 'Check', 'Choose who can see it'].map((t, i) => { const now = step === 'share' ? 2 : step === 'check' ? 1 : 0; return <li key={t} className={i < now ? 'past' : ''} aria-current={i === now ? 'step' : undefined}>{t}</li> })}</ol>}
+    {(working || step === 'hand') && <ol className="trail" aria-label="Progress">{['Add', 'Check', 'Find relatives'].map((t, i) => { const now = step === 'share' ? 2 : step === 'check' ? 1 : 0; return <li key={t} className={i < now ? 'past' : ''} aria-current={i === now ? 'step' : undefined}>{t}</li> })}</ol>}
     <h1>{title}</h1>
     {step === 'hand' ? <><p className="intro">Begin with yourself.</p>{isPending ? <Wait><Bone w="100%" h={360} /></Wait> : <ByHand start={me?.mePerson ?? null} onReady={(d, a) => { setTree(d); setDocs([]); keepDraft(d); setQ({ step: 'share', from: 'hand', ...(a ? { more: '1' } : {}) }) }} />}</>
       : working && step === 'check' ? <>{tree.sample ? <p className="intro">A fictional family, read from one handwritten page.</p> : <p className="intro">{tree.sent ? 'This tree was prepared by an AI assistant. ' : ''}Nothing has been saved or published.</p>}{!!notes.length && <details className="left-out"><summary>{plural(notes.length, 'detail')} could not be read</summary><ul>{notes.map(x => <li key={x}>{x}</li>)}</ul></details>}<Review tree={tree} set={change} docs={docs} onNext={() => to('share')} /></>
-      : working ? <>{!additions && <p className="intro">This can be changed later.</p>}<Share key={String(tree.sample)} tree={tree} set={change} id={id} additions={additions} start={q.get('way') === 'public' ? 'public' : undefined} onSaved={k => { finish(); nav(`/family/${k}`) }} onPublished={o => { finish(); setOut(o); window.scrollTo(0, 0) }} /></>
+      : working ? <><Share key={String(tree.sample)} onAdd={() => to('check')} tree={tree} set={change} id={id} additions={additions} start={q.get('way') === 'public' ? 'public' : undefined} onSaved={k => { finish(); nav(`/family/${k}`) }} onPublished={o => { finish(); setOut(o); window.scrollTo(0, 0) }} /></>
       : step === 'paste' ? <Paste onTree={(d, left) => { setNotes(left); begin(d, []) }} />
-      : <Start draft={tree && !tree.sample ? tree : null} onResume={() => to('check')} onDrop={() => { forget(tree); keepDraft(null, id); setTree(null) }} onTree={(d, f) => { setNotes([]); begin(d, f) }} />}</div>
+      : <><Gives /><Start draft={tree && !tree.sample ? tree : null} onResume={() => to('check')} onDrop={() => { forget(tree); keepDraft(null, id); setTree(null) }} onTree={(d, f) => { setNotes([]); begin(d, f) }} /></>}</div>
 }
 /** Shrinks a photograph and leaves behind everything but the picture, including the place it was taken. */
 async function photo(f: Blob & { name?: string }, side = 2400, quality = 0.88): Promise<string> {
@@ -73,6 +75,11 @@ function Paste({ onTree }: { onTree: (d: Draft, notes: string[]) => void }) {
     {err && <p className="error" role="alert">{err}</p>}
     <div className="actions"><button className="btn" disabled={!text.trim()}>Continue</button><Link to="/ai">Get the prompt</Link></div></form>
 }
+/** What a family gets for being added, with people it could turn out to be related to. */
+function Gives() {
+  const { data } = useApi<(Card & { ext: string })[]>(HOME.known), faces = ['Q692', 'Q9682', 'Q5582', 'Q1035', 'Q36153'].map(x => data?.find(p => p.ext === x)).filter(p => !!p)
+  return <div className="gives"><div aria-hidden="true">{faces.map(p => <Face key={p.id} p={p} size={52} />)}</div><p>Find notable relatives, earlier ancestors and shared birthdays.</p></div>
+}
 let made = 0
 function Start({ draft, onResume, onDrop, onTree }: { draft: Draft | null; onResume: () => void; onDrop: () => void; onTree: (d: Draft, docs: Doc[]) => void }) {
   const { data: set } = useApi<{ ready: boolean; max: number }>('/read'), { data: trees } = useApi<{ id: number }[]>('/trees'), [files, setFiles] = useState<Picked[]>([]), [text, setText] = useState(''), [err, setErr] = useState(''), [over, setOver] = useState(false), [found, setFound] = useState<string[] | null>(null), [opening, setOpening] = useState(false), [telling, setTelling] = useState(false), stop = useRef<AbortController>(null), pick = useRef<HTMLInputElement>(null)
@@ -97,17 +104,21 @@ function Start({ draft, onResume, onDrop, onTree }: { draft: Draft | null; onRes
     {draft && <p className="resume"><span><b>{draft.title}</b>, {plural(draft.people.length, 'person', 'people')}, not saved</span><button className="btn small" onClick={onResume}>Continue</button><button className="link" onClick={onDrop}>Discard</button></p>}
     <div className="start">
       {telling ? <label className="field told"><span>Describe the family</span><textarea autoFocus rows={7} value={text} onChange={e => setText(e.target.value)} placeholder="My father, Erik Berg, was born in Bergen in 1931. His parents were Olav Berg and Marit Dahl, who married in 1928." /></label>
-        : <div className={`drop ${over ? 'over' : ''} ${files.length ? 'has' : ''}`} onDragOver={e => { e.preventDefault(); setOver(true) }} onDragLeave={() => setOver(false)} onDrop={e => { e.preventDefault(); setOver(false); take(e.dataTransfer.files) }}>
+        : <div className={`drop ${over ? 'over' : ''} ${files.length ? 'has' : 'pick-way'}`} onDragOver={e => { e.preventDefault(); setOver(true) }} onDragLeave={() => setOver(false)} onDrop={e => { e.preventDefault(); setOver(false); take(e.dataTransfer.files) }}>
           <input ref={pick} id="files" type="file" multiple={!off} accept={(off ? '' : 'image/*,.heic,.heif,application/pdf,text/plain,.txt,.md,.csv,') + '.ged,.gedcom,.json'} onChange={e => e.target.files && take([...e.target.files])} />
           {files.length ? <ul className="picked">{files.map(f => <li key={f.id}>{f.type.startsWith('image/') ? <img src={f.url} alt="" /> : <span className="sheet-icon">{f.type === 'application/pdf' ? 'PDF' : f.text?.slice(0, 90)}</span>}<small>{f.name}</small><IconButton icon="close" size={16} look="raised" tip="none" className="x" label={`Remove ${f.name}`} onClick={() => setFiles(files.filter(x => x.id !== f.id))} /></li>)}<li><label htmlFor="files" className="more-files"><span><Icon name="plus" size={18} />Add</span></label></li></ul>
-            : <><Papers /><b className="for-mouse">{off ? 'Drop a GEDCOM file here' : 'Drop family documents here'}</b><b className="for-touch">{off ? 'Add a GEDCOM file' : 'Add family documents'}</b><label htmlFor="files" className="btn">{opening ? 'Opening…' : off ? 'Select file' : 'Select files'}</label><span>{off ? 'Exported from a family tree program' : 'Photos, PDF, text or GEDCOM'}</span></>}</div>}
+            : <ul className="three">
+              <li><div className="pic"><Mark of="claude" size={46} /><Mark of="chatgpt" size={46} /></div><h2>Use Claude or ChatGPT</h2><p>From your notes and documents</p><CopyButton text={ADD} label="Copy prompt" className="btn" /><span className="links"><Link to="/add?step=paste">Paste result</Link><Link to="/ai">How it works</Link></span></li>
+              <li><div className="pic"><Start4 /></div><h2>Enter by hand</h2><p>Begin with yourself</p><Link className="btn" to="/add?step=hand">Begin</Link><Link to="/add?sample=1&step=check">View a sample</Link></li>
+              <li><div className="pic"><Papers /></div><h2>{off ? 'Open a GEDCOM file' : 'Add documents'}</h2><p>{off ? 'From a family tree program' : 'Photos, PDF, text or GEDCOM'}</p><label htmlFor="files" className="btn">{opening ? 'Opening…' : off ? 'Select file' : 'Select files'}</label>{!off && <button className="link" onClick={() => setTelling(true)}>Describe in words</button>}</li></ul>}</div>}
       {err && <p className="error" role="alert">{err}</p>}
       {go && <button className="btn create" disabled={off || opening} onClick={read}>Create tree</button>}
       {off ? <p className="handled">Nothing is published until you choose to.</p>
         : <details className="handled"><summary>{telling ? 'Text is' : 'Documents are'} read by Anthropic’s AI and not kept by Human Tree. <u>Details</u></summary><ul><li>Anthropic normally deletes documents within 30 days and does not train its models on them.</li><li>Photo location and camera details are removed before sending.</li><li>GEDCOM files are not sent.</li><li>Nothing is published until you choose to.</li></ul></details>}
-      <ul className="ways-else">{!off && <li>{telling ? <button onClick={() => { setTelling(false); setText('') }}>Use documents</button> : <button onClick={() => { setTelling(true); setFiles([]) }}>Describe in words</button>}</li>}<li><Link to="/add?step=hand">Enter by hand</Link></li><li><Link to="/add?sample=1&step=check">View a sample</Link></li></ul>
-      <div className="by-ai"><div><b><Mark of="claude" /><Mark of="chatgpt" />Use Claude or ChatGPT</b></div><div className="by-ai-do"><CopyButton text={ADD} label="Copy prompt" /><Link to="/ai">How it works</Link></div></div>
+      {telling && <p className="yours"><button className="link" onClick={() => { setTelling(false); setText('') }}>Use another way</button></p>}
       {!!trees?.length && <p className="yours"><Link to="/family">Your saved trees ({trees.length})</Link></p>}
     </div></>
 }
+/** The first people in a tree: someone and their parents. */
+const Start4 = () => <svg className="papers" width="132" height="92" viewBox="0 0 132 92" aria-hidden="true"><path d="M36 30v14h60V30M66 44v14" fill="none" stroke="#5dab3c" strokeWidth="2.500" strokeLinecap="round" strokeLinejoin="round" /><g fill="#fff" stroke="#17573a" strokeWidth="2.500"><rect x="12" y="8" width="48" height="22" rx="6" /><rect x="72" y="8" width="48" height="22" rx="6" /></g><rect x="38" y="58" width="56" height="26" rx="6" fill="#17573a" /><path d="M22 19h28M82 19h28" stroke="#9dc09c" strokeWidth="2.500" strokeLinecap="round" /><path d="M50 71h32" stroke="#fff" strokeWidth="2.500" strokeLinecap="round" /></svg>
 const Papers = () => <svg className="papers" width="132" height="92" viewBox="0 0 132 92" aria-hidden="true"><g fill="#fff" stroke="#17573a" strokeWidth="2.500"><path d="M25 20l40-9 14 62-40 9z" /><path d="M67 12l42 6-9 63-42-6z" /></g><g fill="none" stroke="#5dab3c" strokeWidth="2.500" strokeLinecap="round"><path d="M87 44v-9M87 44c-9 0-11 3-11 10M86 44c9 0 10 3 9 12" /></g><g fill="#5dab3c"><circle cx="88" cy="31" r="5" /><circle cx="76" cy="58" r="5" /><circle cx="94" cy="61" r="5" /></g><path d="M34 32l24-5M36 41l20-4.500M38 50l16-3.500" stroke="#9dc09c" strokeWidth="2.500" strokeLinecap="round" /></svg>

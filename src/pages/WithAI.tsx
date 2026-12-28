@@ -7,7 +7,7 @@ import { Mark } from '../ui/brands.tsx'
 const App = ({ of, name, how, children }: { of: 'claude' | 'chatgpt'; name: string; how?: ReactNode; children: ReactNode }) => <li><Mark of={of} size={28} /><div><h3>{name}</h3>{how && <p>{how}</p>}</div><div className="app-do">{children}</div></li>
 export default function WithAI() {
   useTitle('Use with AI'); useEffect(() => { if (location.hash === '#connect') document.getElementById('connect')?.scrollIntoView() }, [])
-  return <div className="page guide"><h1>Use with AI</h1><p className="intro">Nothing is published until you check it. <Link to="/about#ai">Privacy</Link></p>
+  return <div className="page guide"><h1>Use with AI</h1><p className="intro">Find out which notable people your family is related to. Nothing is published until you check it. <Link to="/about#ai">Privacy</Link></p>
     <AskAI><Link to="/add?step=paste">Paste a tree from AI</Link></AskAI>
     <section id="connect"><h2>Connect your app</h2><ul className="apps">
       <App of="claude" name="Claude"><a className="btn" href={CONNECT} target="_blank" rel="noreferrer">Add to Claude</a></App>

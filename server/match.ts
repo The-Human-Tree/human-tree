@@ -8,7 +8,7 @@ export type Draft = { name: string; sex?: string; birthYear?: number | null; bir
 export function score(d: Draft, r: Row) {
   const why: { ok: boolean; text: string }[] = []; const n = likeness(d.name, r.name); let s = n * 0.6
   why.push({ ok: n > 0.7, text: n === 1 ? 'Same full name' : n > 0.7 ? 'Very similar name' : 'Partly similar name' })
-  if (d.birthDate && r.birth_date && d.birthDate.length === 10 && d.birthDate === r.birth_date) { s += 0.35; why.push({ ok: true, text: 'Born on the same day' }) }
+  if (d.birthDate && r.birth_date && /^\d{4}-\d\d-\d\d$/.test(d.birthDate) && d.birthDate === r.birth_date) { s += 0.35; why.push({ ok: true, text: 'Born on the same day' }) }
   else if (d.birthYear != null && r.birth_year != null) {
     const g = Math.abs(d.birthYear - r.birth_year); s += g === 0 ? 0.22 : g <= 2 ? 0.12 : g <= 5 ? 0.02 : -0.4
     why.push({ ok: g <= 2, text: g === 0 ? 'Born in the same year' : `Born ${g} year${g > 1 ? 's' : ''} apart` })

@@ -21,3 +21,9 @@ export type Tree = { /** Sent while the server is still starting. The full answe
 export type Change = { id: number; person: { id: number; name: string } | null; who: string; action: string; summary: string; at: string; reverted: boolean; canRevert: boolean }
 export type MatchItem = { id: number; score: number; joins: [number, number] | null; a: Person; b: Person; status: string; /** What the automatic check made of it. */ note?: string | null }
 export type Stats = { people: number; links: number; largest: number; families: number; flagged: number; openMatches: number; sources: { source: string; n: number }[]; edits: number; /** Entries hidden since the site was built. */ gone?: number[] }
+/** What a family can learn from the tree. `of` is the key of someone in the family, when the relation isn't to the person asking. */
+export type Finds = {
+  relatives: { person: Card; steps: number; /** They share an ancestor. */ blood?: boolean; words?: string; of?: string; probable?: true }[]; /** How many more were found. */ more: number
+  line: { ancestors: number; /** Everyone who shares an ancestor with the family, up to about 5,000. */ relatives: number; oldest: Card; words?: string; of?: string } | null
+  birthdays: { key: string; person: Card }[]
+}

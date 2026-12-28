@@ -291,6 +291,35 @@
         }
       }
     },
+    "/people/{id}/notable": {
+      "get": {
+        "operationId": "getNotableRelatives",
+        "summary": "Notable relatives and the earliest recorded ancestor",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "The number of an entry, as in its address on the site",
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Notable people the person is related to, nearest first, each with the relationship in words",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/relationship": {
       "get": {
         "operationId": "findRelationship",

@@ -5,7 +5,8 @@ import { ago, api, client, download, plural, useApi, useTitle } from '../lib.ts'
 import { Bone, Err, Modal, times, Wait } from '../ui/bits.tsx'
 import { FamilyChart } from '../ui/FamilyChart.tsx'
 import { asTyped, keepDraft, shown } from '../ui/draft.ts'
-import { GainNote } from '../ui/Share.tsx'
+import { stored } from '../../shared/tree.ts'
+import { FamilyFinds, useMatches } from '../ui/Finds.tsx'
 type Saved = Draft & { id: number; public: boolean; at: string; entry: number | null }
 const Badge = ({ open }: { open: boolean }) => <span className={`badge ${open ? 'open' : ''}`}>{open ? 'Public' : 'Private'}</span>
 export function Families() {
@@ -21,9 +22,15 @@ export default function Family() {
   const act = async (f: () => Promise<unknown>) => { setErr(''); try { await f(); setAsk(''); client.invalidateQueries() } catch (e) { setErr((e as Error).message) } }
   return <div className="page add fam-page"><div className="head-row"><h1>{t.title} <Badge open={t.public} /></h1><div className="fam-acts">{t.public ? <>{t.entry && <Link className="btn small" to={`/person/${t.entry}`}>View public tree</Link>}<button className="btn small quiet" onClick={() => setAsk('private')}>Make private</button></> : <><button className="btn small" onClick={() => open('share', '&way=public')}>Make public</button><button className="btn small quiet" onClick={() => open('check')}>Edit</button></>}<button className="btn small quiet" title="Download as a GEDCOM file" onClick={() => download(`${t.title}.ged`, gedcom(t))}>Download</button>{!t.public && <button className="link danger" onClick={() => setAsk('delete')}>Delete</button>}</div></div>
     <p className="intro">{t.public ? 'This tree is public. Its entries are now edited on their own pages. The version below was saved at publication.' : 'Visible only to you, in this browser.'}</p>
-    {!t.public && <GainNote tree={d} />}
     <FamilyChart tree={d} at={at} onPick={setAt} />
     {p && k && <section className="fam-info" aria-live="polite"><h2>{p.name}</h2><p>{shown({ ...p, hide: false, deceased: true })}</p><dl className="facts">{([['Parents', k.parents], ['Spouses', k.spouses], ['Children', k.children]] as const).map(([l, x]) => (x.length ? <div key={l}><dt>{l}</dt><dd>{names([...x])}</dd></div> : null))}</dl></section>}
+    {!t.public && <Found tree={d} id={t.id} onAdd={() => open('check')} />}
     {ask === 'delete' && <Modal title={`Delete ${t.title}?`} onClose={() => setAsk('')}><p>This permanently removes the tree from Human Tree. It cannot be undone. A copy can be downloaded first.</p>{err && <p className="error" role="alert">{err}</p>}<div className="actions"><button className="btn red" onClick={() => act(async () => { await api(`/trees/${t.id}`, { method: 'DELETE' }); keepDraft(null, t.id); nav('/family') })}>Delete</button><button className="link" onClick={() => setAsk('')}>Cancel</button></div></Modal>}
     {ask === 'private' && <Modal title="Make this tree private?" onClose={() => setAsk('')}><p>The entries added from this tree are removed from the public tree, including any later corrections to them. This is not possible once other relatives have been linked to them. The version saved at publication is kept.</p>{err && <p className="error" role="alert">{err}</p>}<div className="actions"><button className="btn" onClick={() => act(() => api(`/trees/${t.id}/withdraw`, { body: {} }))}>Make private</button><button className="link" onClick={() => setAsk('')}>Cancel</button></div></Modal>}</div>
+}
+/** Answers about matches are saved at once, so the relatives they lead to stay. */
+function Found({ tree, id, onAdd }: { tree: Draft; id: number; onAdd: () => void }) {
+  const [now, setNow] = useState(tree), [err, setErr] = useState(''), [matches] = useMatches(tree)
+  const set = (d: Draft) => { setNow(d); setErr(''); api(`/trees/${id}`, { method: 'PUT', body: stored(d) }).then(() => client.invalidateQueries({ queryKey: [`/trees/${id}`] })).catch(e => setErr((e as Error).message)) }
+  return <><FamilyFinds title="What this tree shows" tree={now} set={set} matches={matches} onAdd={onAdd} />{err && <p className="error" role="alert">{err}</p>}</>
 }

@@ -49,9 +49,9 @@ export default function Home() {
         <Explorer thread={dots} total={s?.people ?? 0} find={typed} onDrawn={drawn} />
       </section>
       {s && <Scale people={s.people} />}
-      <section className="band with-ai" id="ai"><h2>Use with Claude or ChatGPT</h2><p className="intro">Nothing is published until you check it.</p><AskAI><Link to="/ai#connect">Connector</Link><Link to="/developers">API</Link></AskAI></section>
+      <section className="band with-ai" id="ai"><h2>Use with Claude or ChatGPT</h2><p className="intro">Find out which notable people your family is related to.</p><AskAI><Link to="/ai#connect">Connector</Link><Link to="/developers">API</Link></AskAI></section>
       <section className="band part"><h2>Taking part</h2><p className="intro">Anyone can contribute family records, knowledge and ideas. Most of the software is built by artificial intelligence, and its code is public.</p><ul>
-        <li><h3>Add a family</h3><p>A family tree can be entered by hand or read from a document, and kept private or made public.</p><Link className="btn quiet" to="/add">Add your family</Link></li>
+        <li><h3>Add a family</h3><p>See which notable people your family is related to, and how far back it is recorded.</p><Link className="btn quiet" to="/add">Add your family</Link></li>
         <li><h3>Review records</h3><p>{s ? `${n(s.openMatches)} pairs of records may describe the same person, and ${n(s.flagged)} family links are disputed.` : 'Some records may describe the same person, and some family links are disputed.'}</p><Link className="btn quiet" to="/help">Review records</Link></li>
         <li><h3>Suggest an improvement</h3><p>Problems, ideas and new sources of records can be posted on GitHub. No programming is needed.</p><div className="actions"><a className="btn quiet" href={REPO}><GitHub size={20} />View on GitHub</a><a href={`${REPO}/issues/new/choose`}>Post an idea</a></div></li></ul></section>
       {darwin && <section className="band live"><div className="head-row"><h2>Example: Charles Darwin</h2><Link to={`/person/${darwin.id}`}>View full page</Link></div><p className="intro">Ancestors are shown above and descendants below. The thickness of a branch indicates the number of recorded ancestors.</p><div className="live-tree"><TreeView root={darwin.id} embedded /></div></section>}
