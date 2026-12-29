@@ -10,7 +10,7 @@ had=set(); up=collections.defaultdict(set)
 for t,a,b in csv.reader(open(f'{D}/herelinks.tsv'),delimiter='\t'):
     a,b=int(a),int(b); had.add((t,a,b)); 
     if t=='S': had.add((t,b,a))
-    else: up[b].add(a)
+    elif t=='P': up[b].add(a)
 def tidy(s):
     s=re.sub('\u00c3([\u0080-\u00bf])',lambda m:chr(0xC0+ord(m[1])-0x80),s); s=re.sub(r'\b(Von|Af|Zu|Van)\b(?=\s)',lambda m:m[1].lower(),s); return re.sub(r'\s+',' ',s).strip()
 NONE=re.compile(r"(?i)(^|\W)(dödf\w*|df|odöpt\w*|oläsl\w*|namnl\w*|onämn\w*|ej namn\w*)(\W|$)|^(utan namn|(uä |ett |en |två )?(goss\w*|flick\w*|barn|son|söner|dotter|döttrar)|s|d|n\W*n|\W*)$")

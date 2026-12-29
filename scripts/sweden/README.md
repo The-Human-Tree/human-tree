@@ -2,7 +2,7 @@
 
 The [Swedish National Archives](https://sok.riksarkivet.se/data-api/nedladdningsbara-datamangder/fodelse-vigsel-och-dodbocker) publish transcriptions of parish registers under CC0: 1,364,485 births to 1914, 313,224 marriages to 1929 and 882,905 deaths to 1951. They cover Skåne, Blekinge, Jämtland and parts of Halland and Västernorrland. Most come from the Demographic Database for Southern Sweden.
 
-The registers list events, not families. These programs join them into 2,497,385 people and 2,952,451 family links. Every link is marked probable. The registers name the parents of a child, so that much is recorded. That two entries are about the same person is worked out.
+The registers list events, not families. These programs join them into 2,497,660 people and 2,952,766 family links. Every link is marked probable. The registers name the parents of a child, so that much is recorded. That two entries are about the same person is worked out.
 
 ```bash
 sh fetch.sh
@@ -34,7 +34,7 @@ A test moves one of the two sets by 40 years, or by a few days, and counts how m
 
 The last two could be compared for 4,338 people who were found both ways. The answer was the same for 4,321. Of the people joined to a birth, 0.2% or fewer had an entry saying that they died as a child.
 
-About 1% of the people with several entries contradicted themselves, mostly by having two families at once. All their uncertain joins were taken apart.
+Of the 50,686 people joined to a birth or another record this way, 696 (1.4%) contradicted themselves, mostly by having two families at once. All their uncertain joins were taken apart.
 
 ## What the entries look like in the tree
 

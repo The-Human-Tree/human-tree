@@ -37,7 +37,7 @@ par={}
 def root(x):
     while par.get(x,x)!=x: par[x]=par.get(par[x],par[x]); x=par[x]
     return x
-def union(a,b): a,b=root(a),root(b); par[a]=b if a!=b else a
+def union(a,b): a,b=root(a),root(b); par[a]=par[b]=b
 att=collections.defaultdict(lambda:{'d':[],'w':[]})   # records that describe a node
 def target(key):
     t,i=key
