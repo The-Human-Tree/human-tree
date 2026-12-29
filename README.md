@@ -67,7 +67,7 @@ The whole public tree can be [downloaded](https://github.com/The-Human-Tree/huma
 
 ## Living people
 
-Anyone who may be living is hidden from other visitors, except adults with an English Wikipedia article. To have yourself or a relative removed, use the [contact page](https://thehumantree.org/contact). Please don't post anyone's details in a public issue.
+Anyone who may be living is hidden from other visitors, except adults with an English Wikipedia article. To have yourself or a relative removed, write to [thehumantreeorg@gmail.com](mailto:thehumantreeorg@gmail.com). Please don't post anyone's details in a public issue.
 
 ## Licenses
 

@@ -18,7 +18,7 @@ export async function allow(db: PoolClient, me: Me, ip: string, people = 0) {
   const v = visitor(ip), max = DAY[me.role]
   await db.query('select pg_advisory_xact_lock(550013, hashtext($1))', [v]); await db.query('select pg_advisory_xact_lock(550014, $1)', [me.id])
   const s = (await db.query(`select coalesce(sum(people) filter (where contributor_id=$1),0)::int mine, coalesce(sum(people) filter (where visitor=$2),0)::int here, count(*) filter (where contributor_id=$1)::int changes, count(*) filter (where visitor=$2)::int changes_here from trace where (contributor_id=$1 or visitor=$2) and at > now()-interval '1 day'`, [me.id, v])).rows[0]
-  if (people && (s.mine + people > max.people || s.here + people > Math.max(max.people, DAY.new.people * SHARED))) throw fail(429, `Up to ${max.people.toLocaleString('en')} people can be added to the public tree in a day. A larger family can be saved privately, and approval requested on the Contact page.`)
+  if (people && (s.mine + people > max.people || s.here + people > Math.max(max.people, DAY.new.people * SHARED))) throw fail(429, `Up to ${max.people.toLocaleString('en')} people can be added to the public tree in a day. A larger family can be saved privately, and approval requested by email, as the Contact page explains.`)
   if (s.changes >= max.changes || s.changes_here >= Math.max(max.changes, DAY.new.changes * SHARED)) throw fail(429, 'The daily limit for changes has been reached. Try again tomorrow.')
   await db.query('insert into trace(contributor_id,visitor,people) values($1,$2,$3)', [me.id, v, people])
   if (Math.random() < 0.02) await db.query(`delete from trace where at < now()-interval '30 days'`)

@@ -18,8 +18,7 @@ const tidyDrafts = () => q(`delete from draft where updated_at < now() - make_in
 /** Deletes everything whose time is up. Runs every day. The privacy page promises these times. */
 export async function tidy() {
   await tidyDrafts(); await q(`delete from trace where at < now() - interval '30 days'`)
-  await q(`update request set message='', relation=null where message<>'' and status<>'open' and handled_at < now() - interval '1 year'`)
-  for (const [t, at] of [['reading', 'at'], ['request', 'created_at']]) await q(`update ${t} set visitor='' where visitor<>'' and ${at} < now() - interval '30 days'`)
+  await q(`update reading set visitor='' where visitor<>'' and at < now() - interval '30 days'`)
 }
 async function find(code: string) { const r = await one<{ data: Buffer }>(`select data from draft where id=$1 and updated_at > now() - make_interval(days => ${DAYS})`, [idOf(code)]); if (!r) throw fail(404, `This link has expired or the family was already saved. Links last ${DAYS} days.`); return unseal('draft', code, r.data) as Kept }
 export async function openDraft(code: unknown): Promise<Draft> { const k = await find(codeIn(code)); return k.tree ?? readFamily(k.family).tree }

@@ -47,7 +47,7 @@ Programs look after much of the tree, because it is too large for people to chec
 
 **They may never** delete a person, show anyone who may be living, see or change a private tree, or block a contributor.
 
-**You can always overrule them.** Everything they do is listed under Automatic in [Recent changes](https://thehumantree.org/changes), with the reason, and anyone can revert it. A merge that a contributor reverted is not made again. If an edit of yours was undone, make it again, and people will look at it instead. If a program keeps getting something wrong, [open an issue](https://github.com/The-Human-Tree/human-tree/issues/new/choose) or use the [contact page](https://thehumantree.org/contact).
+**You can always overrule them.** Everything they do is listed under Automatic in [Recent changes](https://thehumantree.org/changes), with the reason, and anyone can revert it. A merge that a contributor reverted is not made again. If an edit of yours was undone, make it again, and people will look at it instead. If a program keeps getting something wrong, [open an issue](https://github.com/The-Human-Tree/human-tree/issues/new/choose) or write to [thehumantreeorg@gmail.com](mailto:thehumantreeorg@gmail.com).
 
 The steward introduced this in December 2026, when the project had one maintainer, and added names in another spelling on 28 December 2026 after [a test](scripts/duplicates/README.md#parents-whose-names-are-spelled-in-two-ways). Neither waited 14 days as a proposal. Giving programs more to decide is a bigger change, and needs a proposal.
 

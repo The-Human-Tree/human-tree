@@ -38,7 +38,7 @@ let g!: Graph; if (FILE && !HOSTED) g = Graph.open(DATA + '/graph.bin'); if (!FI
 const opened = HOSTED ? new Promise<void>((ok, no) => { const t = Date.now(), w = new Worker(new URL('./open-graph.mjs', import.meta.url), { workerData: DATA + '/graph.bin' }); w.once('message', f => { g = Graph.from(f); console.log(`graph ready in ${Date.now() - t} ms`); ok() }); w.once('error', no) }) : Promise.resolve()
 opened.catch(e => { console.error(e); process.exit(1) })
 /** These read only the database, so they never wait for the graph. */
-const EARLY = new Set(['search', 'cards', 'me', 'contributor', 'read', 'changes', 'trees', 'warm', 'flagged', 'person/:id/history', 'requests', 'admin', 'admin/contributors', 'admin/requests', 'admin/upkeep', 'upkeep/run', 'drafts', 'v1', 'v1/openapi.json', 'v1/search', 'v1/people', 'v1/families'].map(x => '/api/' + x).concat('/mcp'))
+const EARLY = new Set(['search', 'cards', 'me', 'contributor', 'read', 'changes', 'trees', 'warm', 'flagged', 'person/:id/history', 'admin', 'admin/contributors', 'admin/upkeep', 'upkeep/run', 'drafts', 'v1', 'v1/openapi.json', 'v1/search', 'v1/people', 'v1/families'].map(x => '/api/' + x).concat('/mcp'))
 /** These answer at once with the family alone, marked `partial`, and in full once the graph is open. */
 const SOON = new Set(['/api/person/:id', '/api/tree/:id'])
 app.addContentTypeParser('text/plain', { parseAs: 'string' }, (_r, b, d) => d(null, b))
@@ -414,18 +414,9 @@ async function restore(id: number, me: { id: number }) {
   await q('update revision set reverted=(id=$2) where id=any($1)', [[v.id, r.id], r.id]); await q(`insert into revision(person_id,contributor_id,action,summary,before) values($1,$2,'restore',$3,$4)`, [v.person_id, me.id, `Restored: ${v.summary}`, touched(v)]); stats = null
 }
 
-// ---------- requests and reports ----------
-app.post('/api/requests', async (r: any) => {
-  const b = r.body ?? {}, kind = ['remove', 'privacy', 'report', 'large'].includes(b.kind) ? b.kind : null, message = clean(b.message, 2000), email = clean(b.email, 200), person = Number(b.person) || null, v = visitor(address(r)), me = await who(r)
-  if (!kind) throw fail(400, 'Select the kind of request'); if (!message) throw fail(400, 'A description is required'); if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw fail(400, 'The email address is not valid')
-  if (kind === 'remove' && !person) throw fail(400, 'Select the entry'); if (person && !(await one('select 1 x from person where id=$1', [person]))) throw fail(400, 'No entry exists with this number')
-  const s = (await one(`select count(*) filter (where visitor=$1)::int mine, count(*)::int n from request where created_at > now()-interval '1 day'`, [v]))!; if (s.mine >= 5 || s.n >= 1000) throw fail(429, 'The daily limit for requests has been reached. Try again tomorrow.')
-  return one('insert into request(kind,person_id,contributor_id,relation,message,email,visitor) values($1,$2,$3,$4,$5,$6,$7) returning id', [kind, person, me?.id ?? null, clean(b.relation, 60), message, email, v])
-})
-
 // ---------- administration ----------
 const boss = async (r: any): Promise<Me> => { const me = await who(r); if (me?.role !== 'admin') throw fail(403, 'This page is for administrators'); return me }
-app.get('/api/admin', async (r: any) => { const me = await who(r); if (!me) return { id: null, admin: false }; if (me.role !== 'admin') return { id: me.id, admin: false }; return { id: me.id, admin: true, paused: await paused(), open: (await one(`select count(*)::int n from request where status='open'`))!.n } })
+app.get('/api/admin', async (r: any) => { const me = await who(r); if (!me) return { id: null, admin: false }; if (me.role !== 'admin') return { id: me.id, admin: false }; return { id: me.id, admin: true, paused: await paused() } })
 app.get('/api/admin/contributors', async (r: any) => {
   await boss(r)
   return q(`select c.id, c.name, c.role, c.blocked_at is not null blocked, x.last, x.changes, x.undone, (select count(*)::int from person where created_by=c.id) people, (select left(visitor,6) from trace where contributor_id=c.id order by at desc limit 1) origin
@@ -451,8 +442,8 @@ app.get('/api/admin/upkeep', async (r: any) => { await boss(r); return status() 
 app.post('/api/admin/upkeep', async (r: any) => { await boss(r); await setMeta('upkeep', r.body?.on === true); return { ok: true } })
 /** The daily round, started by the host's timer. It needs no secret: it runs at most once in 20 hours whoever asks, and does only what it would have done anyway. */
 app.get('/api/upkeep/run', async () => { await tidyUp(); const x = await round(HOSTED ? 200_000 : 60_000, refresh); if ('looked' in x) { stats = null; if (HOSTED) await clear(); else await catchUp(g) } return { ran: 'looked' in x } })
-app.get('/api/admin/requests', async (r: any) => { await boss(r); return q(`select r.id, r.kind, r.relation, r.message, r.email, r.status, r.created_at at, r.contributor_id contributor, c.name who, c.role, p.id person, p.name, p.withheld from request r left join contributor c on c.id=r.contributor_id left join person p on p.id=r.person_id order by (r.status='open') desc, r.id desc limit 200`) })
-app.post('/api/admin/requests/:id', async (r: any) => { const me = await boss(r), s = r.body?.status; if (!['open', 'done', 'declined'].includes(s)) throw fail(400, 'Select a status'); await q(`update request set status=$2, handled_by=$3, handled_at=now(), email=case when $2='open' then email end where id=$1`, [Number(r.params.id) || 0, s, me.id]); return { ok: true } })
+/** What an administrator needs to see before acting on a request that came by email. */
+app.get('/api/admin/person/:id', async (r: any) => { await boss(r); return one('select id, name, birth_year, death_year, hidden, withheld from person where id=$1', [await real(num(r.params.id))]) })
 /** Hides an entry, shows it again, or erases its details for good. Records merged into it are treated the same way. */
 app.post('/api/admin/person/:id', async (r: any) => {
   const me = await boss(r), id = await real(num(r.params.id)), how = r.body?.how, ids = [id, ...(await q('with recursive m as (select id from person where merged_into=$1 union select p.id from person p join m on p.merged_into=m.id) select id from m', [id])).map(x => x.id)]

@@ -20,7 +20,7 @@ For people changing the code. To set it up, see the [README](../README.md).
 | `shared/prompts.ts` | The prompts that people copy into their AI. `public/llms.txt` tells the AI the rest |
 | `shared/sources.ts` | Every source of records: name, license, and the address of the original record |
 | `server/safety.ts` | Limits, and who may go past them |
-| `src/pages/Contact.tsx`, `src/pages/Admin.tsx` | Requests from visitors, and the page where administrators handle them |
+| `src/pages/Contact.tsx`, `src/pages/Admin.tsx` | How to write to the project, and the page where administrators act on it |
 | `server/read.ts` | Sends documents to be read and turns the answer into a draft tree. Nothing is written to disk |
 | `shared/tree.ts` | A tree before it is published: who is hidden, relatives, GEDCOM download |
 | `shared/layout.ts`, `src/ui/FamilyChart.tsx` | Draws any family by generation |
@@ -56,7 +56,7 @@ A change that breaks one of these won't be merged. To change a rule itself, [ope
 - **Every change can be undone** from Recent changes. Added relatives can be removed by whoever added them, until someone else links to them, and by administrators at any time.
 - **One person can only change so much.** `server/safety.ts` counts changes in the database, by contributor and by address: 1,000 people and 200 other changes a day, or 20,000 people once an administrator has raised the limit. Addresses are stored scrambled, for 30 days.
 - **Every public change goes through `allow()`** in `server/safety.ts`, which also turns away blocked contributors and holds while changes are paused.
-- **Removal is always possible.** Requests from the Contact page reach administrators only. An entry can be hidden, which is reversible, or have its details erased from the tree and its history for good.
+- **Removal is always possible.** Requests come by email, and administrators act on them at `/admin`. An entry can be hidden, which is reversible, or have its details erased from the tree and its history for good.
 - **Administrators are made on the server**, with `node --import tsx scripts/admin.ts <number>`. The number is shown at `/admin`. No page can do it.
 
 ## The look

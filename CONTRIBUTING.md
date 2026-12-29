@@ -21,7 +21,7 @@ Some things can only come from people who know them. These help most:
 - **Family words.** What relatives are called in your language, such as different words for a mother's brother and a father's brother.
 - **First impressions.** Where you hesitated when you added a family.
 
-**Never put a living person's details in an issue.** Issues are public and get copied. Use the [contact page](https://thehumantree.org/contact) for anything about a real person, and for [security problems](SECURITY.md).
+**Never put a living person's details in an issue.** Issues are public and get copied. Write to [thehumantreeorg@gmail.com](mailto:thehumantreeorg@gmail.com) for anything about a real person, and for [security problems](SECURITY.md).
 
 ## Change the code
 

@@ -16,7 +16,7 @@ A link is `recorded` in its source, `probable` when a program matched it, or `di
 
 People whose details are hidden on the site have only an `id` and `"private": true`. Do not try to work out who they are. Living people are named only if they are public figures: adults with an English Wikipedia article. For them only the year of birth is given.
 
-Entries can be corrected or removed after a file is made. If you republish the data, use the newest file, and respect removals: https://thehumantree.org/contact?for=remove
+Entries can be corrected or removed after a file is made. If you republish the data, use the newest file, and respect removals: https://thehumantree.org/contact
 
 ## Sources and licenses
 
