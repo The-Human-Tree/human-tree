@@ -1,6 +1,6 @@
 /** What a family can learn from the tree: the notable people it is related to and how, how far back its line goes, and who was born on the same day. */
 import { bloodName, legs, phrase, type Sex } from '../shared/kinship.ts'
-import { kin, lookup, type Draft } from '../shared/tree.ts'
+import { kin, lookup, NAMELESS, plain, surname, years, type Draft, type TreePerson } from '../shared/tree.ts'
 import { readDate } from '../shared/dates.ts'
 import type { Card, Finds } from '../shared/types.ts'
 import { NONE, q } from './db.ts'
@@ -68,17 +68,34 @@ async function birthdays(d: Draft): Promise<Finds['birthdays']> {
   const got = await q(`select distinct on (birth_date) ${COLS} from person where fame>=20 and source='wikidata' and death_year < extract(year from now()) - 15 and not living and not hidden and merged_into is null and birth_date=any($1) order by birth_date, fame desc`, [[...on.keys()].slice(0, 2000)])
   return got.sort((a, b) => b.fame - a.fame).slice(0, 3).map(r => ({ key: on.get(r.birth_date)!, person: card(r) }))
 }
+/** The family's own people first, nearest the person asking, since a long file has far more names than can be shown. */
+const nearest = (d: Draft) => { const w = d.me && lookup(d).has(d.me) ? ways(d, d.me) : null, far = (p: TreePerson) => { const s = w?.get(p.key)?.steps; return s ? s.length + (s.every(x => x === PARENT) ? 0 : 10) : 99 }; return [...d.people].filter(p => p.name !== NAMELESS).sort((a, b) => far(a) - far(b)) }
+/** Notable people with the same surname. Something for every family, however little of it is known. */
+async function names(d: Draft): Promise<Finds['names']> {
+  const had = new Map<string, string>(); for (const p of nearest(d)) { const s = surname(p.name); if (s && !had.has(plain(s))) had.set(plain(s), s); if (had.size === 6) break }
+  const found = await Promise.all([...had].map(async ([k, name]) => {
+    const got = await q(`select ${COLS} from person where fame>=10 and merged_into is null and not hidden and to_tsvector('simple', known_as(name, wiki_title)) @@ to_tsquery('simple',norm($1)) order by fame desc limit 300`, [k.split(' ').join(' & ')]), same = got.filter(r => { const s = surname(r.name); return s && plain(s) === k && !d.people.some(p => p.existing === r.id) })
+    return same.length ? [{ name, people: same.length, person: card(same[0]) }] : []
+  })); return found.flat().slice(0, 3)
+}
+/** Notable people born in the same town, nearest in time to the relative born there. */
+async function places(d: Draft): Promise<Finds['places']> {
+  const had = new Map<string, { place: string; key: string; year: number | null }>(); for (const p of nearest(d)) { const place = p.birthPlace?.split(',')[0].trim(), k = place && plain(place); if (k && k.length > 2 && !had.has(k)) had.set(k, { place: place!, key: p.key, year: years(p).birthYear }); if (had.size === 6) break }
+  if (!had.size) return []
+  const got = await q(`select ${COLS} from person where fame>=10 and source='wikidata' and merged_into is null and not hidden and norm(split_part(birth_place, ',', 1))=any(select norm(x) from unnest($1::text[]) x) order by fame desc limit 2000`, [[...had.values()].map(x => x.place)])
+  return [...had].flatMap(([k, x]) => { const same = got.filter(r => plain(r.birth_place.split(',')[0]) === k && !d.people.some(p => p.existing === r.id)), near = same.filter(r => x.year != null && r.birth_year != null && Math.abs(r.birth_year - x.year) <= 25), best = near[0] ?? same[0]; return best ? [{ place: x.place, key: x.key, people: same.length, person: card(best) }] : [] }).slice(0, 3)
+}
 /** For a family that is not public. Only entries the person has confirmed are used. */
 export async function findsFor(g: Graph, d: Draft, viewer: number | null, want = 3): Promise<Finds> {
   // nothing is said about the relatives of someone whose details are hidden from this visitor
   const real = d.people.filter(p => Number.isInteger(p.existing) && p.existing! > 0 && p.existing! <= g.n).slice(0, 200), found = await rows(real.map(p => p.existing!)), open = real.filter(p => { const r = found.get(p.existing!); return r && !card(r, viewer).private })
   const me = d.me && lookup(d).has(d.me) ? ways(d, d.me) : null, starts = open.map((p): Start => ({ id: p.existing!, ...(me?.get(p.key) ?? { steps: [], sexes: [sexOf(p.sex)], of: p.key }) })).sort((a, b) => Number(!!a.of) - Number(!!b.of) || a.steps.length - b.steps.length).slice(0, 8)
-  const [r, l, b] = await Promise.all([starts.length ? relatives(g, starts, 12) : [], starts.length ? line(g, starts) : null, birthdays(d)])
-  return { relatives: r.slice(0, want), more: Math.max(0, r.length - want), line: l, birthdays: b }
+  const [r, l, b, n, p] = await Promise.all([starts.length ? relatives(g, starts, 12) : [], starts.length ? line(g, starts) : null, birthdays(d), names(d), places(d)])
+  return { relatives: r.slice(0, want), more: Math.max(0, r.length - want), line: l, birthdays: b, names: n, places: p }
 }
 /** For someone in the public tree. */
 export async function findsOf(g: Graph, id: number, viewer: number | null, want = 12): Promise<Finds> {
-  const r = (await rows([id])).get(id); if (!r || card(r, viewer).private) return { relatives: [], more: 0, line: null, birthdays: [] }
+  const r = (await rows([id])).get(id); if (!r || card(r, viewer).private) return { relatives: [], more: 0, line: null, birthdays: [], names: [], places: [] }
   const s: Start[] = [{ id, steps: [], sexes: [sexOf(r.sex)] }], [l, a] = await Promise.all([relatives(g, s, want), line(g, s)])
-  return { relatives: l, more: 0, line: a, birthdays: [] }
+  return { relatives: l, more: 0, line: a, birthdays: [], names: [], places: [] }
 }

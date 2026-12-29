@@ -5,13 +5,13 @@ import { existsSync, readFileSync } from 'node:fs'
 import { Graph, PARENT, CHILD, SPOUSE, SIBLING } from './graph.ts'
 import { DATA, HOSTED, LIVE, q, one, pool } from './db.ts'
 import { citations, linkCitation } from '../shared/sources.ts'
-import { card, cards, contributor, rows, search, COLS } from './people.ts'
-import { candidates } from './match.ts'
+import { card, cards, contributor, hashed, rows, search, COLS } from './people.ts'
+import { candidates, likeness } from './match.ts'
 import { parseGedcom } from '../shared/gedcom.ts'
 import { MAX_OUTPUT, MODEL, readDocuments, ready, type Used } from './read.ts'
 import { cost, left, reserve, settle } from './budget.ts'
 import { catchUp, startAfter, touched } from './sync.ts'
-import { mayBeLiving, type Draft } from '../shared/tree.ts'
+import { mayBeLiving, NAMELESS, type Draft } from '../shared/tree.ts'
 import { Readable } from 'node:stream'
 import { Worker } from 'node:worker_threads'
 import { clear, useCache } from './cache.ts'
@@ -19,7 +19,8 @@ import { waitUntil } from '@vercel/functions'
 import { AUTO, actor, flip, JOINING, look, on, round, setMeta, status } from './upkeep.ts'
 import { inWords, type Because } from './judge.ts'
 import { refresh } from './wikidata.ts'
-import { dropDraft, keepFamily, openDraft, tidyDrafts } from './drafts.ts'
+import { dropDraft, keepFamily, openDraft, readOnly, tidy as tidyUp } from './drafts.ts'
+import { seal, unseal } from './seal.ts'
 import { openApi } from './api.ts'
 import { findsFor, findsOf } from './finds.ts'
 import { Nearby, type View } from './nearby.ts'
@@ -189,7 +190,7 @@ app.get('/api/flagged', async (r: any) => {
 app.get('/api/me', async (r: any) => { const c = await who(r); if (!c) return null; const mine = (await one('select count(*)::int n from person where created_by=$1', [c.id]))!.n; const trees = (await one('select count(*)::int n from tree where contributor_id=$1', [c.id]))!.n; return { name: c.name, mePerson: c.me_person, added: mine, trees } })
 app.post('/api/contributor', async (r: any) => {
   const name = String(r.body?.name ?? '').trim().slice(0, 60); if (!name && r.body?.unnamed !== true) throw fail(400, 'A contributor name is required')
-  const token = randomBytes(18).toString('base64url'); await q('insert into contributor(name,token) values($1,$2)', [name, token]); return { token, name }
+  const token = randomBytes(18).toString('base64url'); await q('insert into contributor(name,token) values($1,$2)', [name, hashed(token)]); return { token, name }
 })
 app.patch('/api/contributor', async (r: any) => { const me = await holder(r), name = String(r.body?.name ?? '').trim().slice(0, 60); if (!name) throw fail(400, 'A contributor name is required'); await q('update contributor set name=$1 where id=$2', [name, me.id]); return { name } })
 /** Checks a change once the person who made it has been answered. Nobody waits for it, and nothing they sent is lost if it fails. */
@@ -241,31 +242,46 @@ async function addFamily(me: Me, ip: string, people: In[], links: { type: 'P' | 
 }
 app.post('/api/candidates', async (r: any) => { const me = await who(r); return candidates({ ...r.body, name: String(r.body?.name ?? '').slice(0, 160), birthYear: yearOf(r.body?.birthDate), deathYear: yearOf(r.body?.deathDate) }, me?.id ?? null) })
 app.post('/api/gedcom', async (r: any) => { try { return parseGedcom(String(r.body ?? '')) } catch (e: any) { throw fail(400, e.message) } })
-/** Existing entries that may be the same people. Only people who have died are compared: living people are never matched. */
-async function compare(people: In[], me: number | null) {
-  const out: Record<string, Awaited<ReturnType<typeof candidates>>> = {}, list = people.filter(p => !p.existing && p.name).map(p => ({ key: p.key, name: String(p.name).slice(0, 160), sex: p.sex, birthDate: readDate(p.birthDate).value ?? null, birthPlace: p.birthPlace, birthYear: yearOf(readDate(p.birthDate).value), deathYear: yearOf(readDate(p.deathDate).value), deceased: p.deceased })).filter(p => p.birthYear != null && !mayBeLiving(p)).slice(0, 3000)
-  for (let i = 0; i < list.length; i += 8) await Promise.all(list.slice(i, i + 8).map(async p => { const c = await candidates(p, me, 3); if (c.length && c[0].score > 0.72) out[p.key] = c }))
+type Tie = { type: string; a: string; b: string }
+/** A relative: how they are related, their name, and their year of birth if known. */
+type Near = [number, string, number | null]
+/** Existing entries that may be the same people. Only people who have died are compared: living people are never matched. Someone whose birth year isn't known is compared too, but then a relative has to agree. */
+async function compare(people: In[], me: number | null, links: Tie[] = []) {
+  const out: Record<string, Awaited<ReturnType<typeof candidates>>> = {}, all = people.filter(p => !p.existing && p.name && p.name !== NAMELESS).map(p => ({ key: String(p.key), name: String(p.name).slice(0, 160), sex: p.sex, birthDate: readDate(p.birthDate).value ?? null, birthPlace: p.birthPlace, birthYear: yearOf(readDate(p.birthDate).value), deathYear: yearOf(readDate(p.deathDate).value), deceased: p.deceased })).filter(p => !mayBeLiving(p))
+  const names = new Map(people.map(p => [String(p.key), String(p.name ?? '')])), born = new Map(people.map(p => [String(p.key), yearOf(readDate(p.birthDate).value)])), kin = new Map<string, Near[]>()
+  for (const l of links.slice(0, 40_000)) for (const [x, y, k] of l?.type === 'P' ? [[l.b, l.a, PARENT], [l.a, l.b, CHILD]] as const : [[l?.a, l?.b, SPOUSE], [l?.b, l?.a, SPOUSE]] as const) { const n = names.get(String(y)); if (n && n !== NAMELESS && n.includes(' ')) kin.set(String(x), [...(kin.get(String(x)) ?? []), [k, n, born.get(String(y)) ?? null]]) }
+  const list = all.filter(p => p.birthYear != null || kin.has(p.key)).slice(0, 3000)
+  for (let i = 0; i < list.length; i += 8) await Promise.all(list.slice(i, i + 8).map(async p => { const near = kin.get(p.key) ?? [], c = await alike(await candidates(p, me, near.length ? 8 : 3), near, p.birthYear == null); if (c.length && c[0].score > 0.72) out[p.key] = c.slice(0, 3) }))
   return { matches: out, checked: list.length }
 }
+/** Raises entries whose relatives have the same names and, where known, were born about the same time. Relatives whose details are hidden are never compared, since a match would give their name away. `must`: leave out entries without such a relative. */
+async function alike(c: Awaited<ReturnType<typeof candidates>>, near: Near[], must: boolean) {
+  if (!c.length || !near.length || !g) return must ? [] : c
+  const at = c.map(x => [...g.around(x.person.id)].filter(([y, k]) => k !== SIBLING && !g.hidden[y]).slice(0, 40)), m = await rows(at.flatMap(l => l.map(([y]) => y))), WORD: Record<number, string> = { [PARENT]: 'parent', [CHILD]: 'child', [SPOUSE]: 'spouse' }
+  return c.flatMap((x, i) => { const said = new Set<string>(); for (const [y, k] of at[i]) { const r = m.get(y); if (r && !card(r).private && near.some(([kk, n, year]) => kk === k && likeness(n, r.name) > 0.75 && (year == null || r.birth_year == null || Math.abs(year - r.birth_year) <= 5))) said.add(`Same ${WORD[k]}: ${r.name}`) } return must && !said.size ? [] : [{ ...x, score: Math.min(1, x.score + Math.min(0.4, said.size * 0.25)), why: [...x.why, ...[...said].slice(0, 3).map(text => ({ ok: true, text }))] }] }).sort((a, b) => b.score - a.score)
+}
 const listOf = (r: any) => { const p = r.body?.people; if (!Array.isArray(p) || p.length > 20_000) throw fail(400, 'No people were entered'); return p as In[] }
-app.post('/api/compare', async (r: any) => compare(listOf(r), (await who(r))?.id ?? null))
+app.post('/api/compare', async (r: any) => compare(listOf(r), (await who(r))?.id ?? null, Array.isArray(r.body.links) ? r.body.links : []))
 /** What a family that is not public can learn. Nothing sent here is kept. */
 app.post('/api/finds', async (r: any) => findsFor(g, tidy(r.body), (await who(r))?.id ?? null))
 app.get('/api/finds/:id', async (r: any) => findsOf(g, await real(num(r.params.id)), (await who(r))?.id ?? null))
 
 // ---------- family trees kept by one contributor ----------
 // A private tree lives only in this table. Nothing in it reaches the person, link or search tables until its owner publishes it.
-const own = async (r: any) => { const me = await holder(r), t = await one(`select t.*, coalesce(not v.reverted, false) public, v.after from tree t left join revision v on v.id=t.revision_id where t.id=$1 and t.contributor_id=$2`, [Number(r.params.id) || 0, me.id]); if (!t) throw fail(404, 'No such tree exists, or it belongs to another contributor'); return { me, t } }
+/** The tree is locked with the secret in its owner's browser, so nobody else can read it, not even in the database. */
+const lock = (r: any, d: Draft) => JSON.stringify({ sealed: seal('tree', r.headers['x-contributor'], d).toString('base64') })
+const unlock = (r: any, data: any): Draft => (data?.sealed ? unseal('tree', r.headers['x-contributor'], Buffer.from(data.sealed, 'base64')) : data)
+const own = async (r: any) => { const me = await holder(r), t = await one(`select t.*, coalesce(not v.reverted, false) public, v.after from tree t left join revision v on v.id=t.revision_id where t.id=$1 and t.contributor_id=$2`, [Number(r.params.id) || 0, me.id]); if (!t) throw fail(404, 'No such tree exists, or it belongs to another contributor'); return { me, t: { ...t, data: unlock(r, t.data) } } }
 const FIELDS = ['key', 'name', 'sex', 'birthDate', 'deathDate', 'birthPlace', 'deathPlace', 'occupation', 'description', 'cite', 'deceased', 'hide', 'existing', 'no', 'unsure'] as const
 function tidy(b: any): Draft {
   if (!Array.isArray(b?.people) || !b.people.length) throw fail(400, 'No people were entered'); if (b.people.length > 20_000) throw fail(400, 'The limit is 20,000 people per tree. Larger files must be divided.')
   const people = b.people.map((p: any) => { const o: any = {}; for (const k of FIELDS) if (p?.[k] != null && p[k] !== '') o[k] = p[k]; o.key = String(o.key); o.name = clean(o.name, 160); if (!o.name) throw fail(400, 'A full or partial name is required'); o.birthDate = cleanDate(o.birthDate); o.deathDate = cleanDate(o.deathDate); return o }), has = new Set(people.map((p: any) => p.key))
   return { title: clean(b.title, 120) ?? 'Family tree', people, links: (b.links ?? []).filter((l: any) => ['P', 'S'].includes(l?.type) && has.has(l.a) && has.has(l.b) && l.a !== l.b).map((l: any) => ({ type: l.type, a: l.a, b: l.b })), me: has.has(b.me) ? b.me : undefined }
 }
-app.get('/api/trees', async (r: any) => { const me = await who(r); if (!me) return []; return (await q(`select t.id, t.data->>'title' title, jsonb_array_length(t.data->'people') people, t.updated_at at, coalesce(not v.reverted,false) public from tree t left join revision v on v.id=t.revision_id where t.contributor_id=$1 order by t.updated_at desc`, [me.id])) })
+app.get('/api/trees', async (r: any) => { const me = await who(r); if (!me) return []; return (await q(`select t.id, t.data, t.updated_at at, coalesce(not v.reverted,false) public from tree t left join revision v on v.id=t.revision_id where t.contributor_id=$1 order by t.updated_at desc`, [me.id])).map(({ data, ...t }) => { const d = unlock(r, data); return { ...t, title: d.title, people: d.people.length } }) })
 app.get('/api/trees/:id', async (r: any) => { const { t } = await own(r); return { id: t.id, ...t.data, public: t.public, at: t.updated_at, entry: t.public ? t.after.people[0] ?? null : null } })
-app.post('/api/trees', async (r: any) => { const me = await holder(r), d = tidy(r.body); if ((await one('select count(*)::int n from tree where contributor_id=$1', [me.id]))!.n >= 30) throw fail(429, 'Up to 30 trees can be saved'); return (await one('insert into tree(contributor_id,data) values($1,$2) returning id', [me.id, JSON.stringify(d)]))! })
-app.put('/api/trees/:id', async (r: any) => { const { t } = await own(r); if (t.public) throw fail(409, 'This tree is public. Its entries are edited on their own pages.'); await q('update tree set data=$1, updated_at=now() where id=$2', [JSON.stringify(tidy(r.body)), t.id]); return { id: t.id } })
+app.post('/api/trees', async (r: any) => { const me = await holder(r), d = tidy(r.body); if ((await one('select count(*)::int n from tree where contributor_id=$1', [me.id]))!.n >= 30) throw fail(429, 'Up to 30 trees can be saved'); return (await one('insert into tree(contributor_id,data) values($1,$2) returning id', [me.id, lock(r, d)]))! })
+app.put('/api/trees/:id', async (r: any) => { const { t } = await own(r); if (t.public) throw fail(409, 'This tree is public. Its entries are edited on their own pages.'); await q('update tree set data=$1, updated_at=now() where id=$2', [lock(r, tidy(r.body)), t.id]); return { id: t.id } })
 app.delete('/api/trees/:id', async (r: any) => { const { t } = await own(r); if (t.public) throw fail(409, 'This tree is public. Make it private before deleting it.'); await q('delete from tree where id=$1', [t.id]); return { ok: true } })
 app.post('/api/trees/:id/publish', async (r: any) => {
   const me = await need(r), { t } = await own(r); if (t.public) throw fail(409, 'This tree is already public'); const d = t.data as Draft
@@ -400,7 +416,7 @@ async function restore(id: number, me: { id: number }) {
 
 // ---------- requests and reports ----------
 app.post('/api/requests', async (r: any) => {
-  const b = r.body ?? {}, kind = ['remove', 'report', 'large'].includes(b.kind) ? b.kind : null, message = clean(b.message, 2000), email = clean(b.email, 200), person = Number(b.person) || null, v = visitor(address(r)), me = await who(r)
+  const b = r.body ?? {}, kind = ['remove', 'privacy', 'report', 'large'].includes(b.kind) ? b.kind : null, message = clean(b.message, 2000), email = clean(b.email, 200), person = Number(b.person) || null, v = visitor(address(r)), me = await who(r)
   if (!kind) throw fail(400, 'Select the kind of request'); if (!message) throw fail(400, 'A description is required'); if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw fail(400, 'The email address is not valid')
   if (kind === 'remove' && !person) throw fail(400, 'Select the entry'); if (person && !(await one('select 1 x from person where id=$1', [person]))) throw fail(400, 'No entry exists with this number')
   const s = (await one(`select count(*) filter (where visitor=$1)::int mine, count(*)::int n from request where created_at > now()-interval '1 day'`, [v]))!; if (s.mine >= 5 || s.n >= 1000) throw fail(429, 'The daily limit for requests has been reached. Try again tomorrow.')
@@ -434,7 +450,7 @@ app.post('/api/admin/pause', async (r: any) => { await boss(r); await q(`insert 
 app.get('/api/admin/upkeep', async (r: any) => { await boss(r); return status() })
 app.post('/api/admin/upkeep', async (r: any) => { await boss(r); await setMeta('upkeep', r.body?.on === true); return { ok: true } })
 /** The daily round, started by the host's timer. It needs no secret: it runs at most once in 20 hours whoever asks, and does only what it would have done anyway. */
-app.get('/api/upkeep/run', async () => { await tidyDrafts(); const x = await round(HOSTED ? 200_000 : 60_000, refresh); if ('looked' in x) { stats = null; if (HOSTED) await clear(); else await catchUp(g) } return { ran: 'looked' in x } })
+app.get('/api/upkeep/run', async () => { await tidyUp(); const x = await round(HOSTED ? 200_000 : 60_000, refresh); if ('looked' in x) { stats = null; if (HOSTED) await clear(); else await catchUp(g) } return { ran: 'looked' in x } })
 app.get('/api/admin/requests', async (r: any) => { await boss(r); return q(`select r.id, r.kind, r.relation, r.message, r.email, r.status, r.created_at at, r.contributor_id contributor, c.name who, c.role, p.id person, p.name, p.withheld from request r left join contributor c on c.id=r.contributor_id left join person p on p.id=r.person_id order by (r.status='open') desc, r.id desc limit 200`) })
 app.post('/api/admin/requests/:id', async (r: any) => { const me = await boss(r), s = r.body?.status; if (!['open', 'done', 'declined'].includes(s)) throw fail(400, 'Select a status'); await q(`update request set status=$2, handled_by=$3, handled_at=now(), email=case when $2='open' then email end where id=$1`, [Number(r.params.id) || 0, s, me.id]); return { ok: true } })
 /** Hides an entry, shows it again, or erases its details for good. Records merged into it are treated the same way. */
@@ -462,9 +478,9 @@ app.get('/api/drafts', async (r: any, rep) => { rep.header('cache-control', 'pri
 app.delete('/api/drafts', async (r: any) => { await dropDraft(r.headers['x-draft']); return { ok: true } })
 openApi(app, {
   ready: upToDate, id: num, stats: async () => { if (!stats) await count(); return stats }, person: async id => person(await real(id), null), tree: (id, up, down) => treeOf(id, null, { up, down }), path: (a, b) => pathOf(a, b, null),
-  search: (text, limit) => search(text, null, { limit }), compare: people => compare(people as In[], null), family: (body, r) => keepFamily(body, visitor(address(r))),
-  finds: async id => findsOf(g, await real(id), null), learn: async code => { const d = await openDraft(code); return { tree: d, finds: await findsFor(g, d, null, 12) } },
+  search: (text, limit) => search(text, null, { limit }), compare: (people, links) => compare(people as In[], null, links), family: (body, r) => keepFamily(body, visitor(address(r))), read: readOnly, drop: dropDraft,
+  finds: async id => findsOf(g, await real(id), null), open: openDraft, learn: tree => findsFor(g, tree, null, 12),
 })
-app.setErrorHandler((e: any, _r, rep) => { const c = e.statusCode ?? 500; if (c >= 500) console.error(e); rep.code(c).send({ error: c >= 500 ? 'An internal error occurred. Try again.' : e.message }) })
+app.setErrorHandler((e: any, _r, rep) => { const c = e.statusCode ?? 500; if (c >= 500) console.error(e?.stack ?? String(e)); rep.code(c).send({ error: c >= 500 ? 'An internal error occurred. Try again.' : e.message }) })
 if (!LIVE) app.get('/api/spare', async () => true) // tells the tests that they may add and change entries here
 if (!HOSTED) { const port = Number(process.env.API_PORT ?? 5181); await app.listen({ port, host: '127.0.0.1' }); console.log(`api on http://localhost:${port}`) }

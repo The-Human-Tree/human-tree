@@ -1,6 +1,6 @@
 /** Families prepared by a reader: Human Tree's own, or the AI that a person already uses. Shared by the server and the page, so both accept the same things. */
 import { readDate, yearOf } from './dates.ts'
-import { concealed, kin, loops, type Draft, type Field, type TreeLink, type TreePerson } from './tree.ts'
+import { concealed, kin, loops, NAMELESS, type Draft, type Field, type TreeLink, type TreePerson } from './tree.ts'
 export type Reading = {
   title: string; people: { id: string; name: string; sex: 'M' | 'F' | 'U'; birthDate: string | null; birthPlace: string | null; deathDate: string | null; deathPlace: string | null; occupation: string | null; deceased: boolean; document: number; page: number | null; quote: string; unsure: { field: Field; why: string }[] }[]
   relations: { type: 'parent' | 'spouse'; a: string; b: string }[]; writer: string | null; unread: string | null
@@ -25,8 +25,8 @@ export function readFamily(input: unknown): Incoming {
   if (b.people.length > MOST) throw fail(`Up to ${MOST.toLocaleString('en')} people can be sent at once. A larger family can be added as a GEDCOM file at https://thehumantree.org/add`)
   const all = text(b.source, 300), people: Reading['people'] = [], more = new Map<string, Partial<TreePerson>>()
   b.people.forEach((p: any, i: number) => {
-    const id = text(p?.id ?? p?.key, 60), name = text(p?.name, 160)
-    if (!id || !name) { notes.push(`Person ${i + 1} was left out: ${id ? 'a name' : 'an "id"'} is required.`); return }
+    const id = text(p?.id ?? p?.key, 60), name = text(p?.name, 160) ?? (p?.living === true ? NAMELESS : null)
+    if (!id || !name) { notes.push(`Person ${i + 1} was left out: ${id ? 'a name is required, unless "living" is true' : 'an "id" is required'}.`); return }
     if (more.has(id)) { notes.push(`The id "${id}" is used more than once. Only the first person with it was kept.`); return }
     const place = Number(p.humanTreeId ?? p.existing), years = (k: string) => text(p[k], 60)
     more.set(id, { description: text(p.description ?? p.notes, 600), cite: text(p.source, 300) ?? all, existing: Number.isInteger(place) && place > 0 ? place : undefined })

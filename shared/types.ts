@@ -26,4 +26,5 @@ export type Finds = {
   relatives: { person: Card; steps: number; /** They share an ancestor. */ blood?: boolean; words?: string; of?: string; probable?: true }[]; /** How many more were found. */ more: number
   line: { ancestors: number; /** Everyone who shares an ancestor with the family, up to about 5,000. */ relatives: number; oldest: Card; words?: string; of?: string } | null
   birthdays: { key: string; person: Card }[]
+  /** Notable people who share a surname or a birthplace with the family. That says nothing about being related. */ names: { name: string; people: number; person: Card }[]; places: { place: string; key: string; people: number; person: Card }[]
 }

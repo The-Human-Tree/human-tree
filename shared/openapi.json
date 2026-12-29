@@ -2,12 +2,13 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Human Tree API",
-    "version": "1.0.0",
+    "version": "1.1.0",
     "description": "A free, open family tree of all humanity. No key or account is needed. People who may be living are never named. Data from Wikidata is CC0; Dutch records from Open Archives and entries by contributors are CC BY-SA 4.0. Up to 6,000 requests an hour.",
     "license": {
       "name": "See the data license",
       "url": "https://github.com/The-Human-Tree/human-tree/blob/main/DATA-LICENSE.md"
-    }
+    },
+    "termsOfService": "https://thehumantree.org/terms"
   },
   "servers": [
     {
@@ -426,6 +427,34 @@
                       "$ref": "#/components/schemas/FamilyMember"
                     },
                     "maxItems": 100
+                  },
+                  "relations": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "required": [
+                        "type",
+                        "a",
+                        "b"
+                      ],
+                      "properties": {
+                        "type": {
+                          "type": "string",
+                          "enum": [
+                            "parent",
+                            "spouse"
+                          ]
+                        },
+                        "a": {
+                          "type": "string",
+                          "description": "For parent: the id of the parent"
+                        },
+                        "b": {
+                          "type": "string",
+                          "description": "For parent: the id of the child"
+                        }
+                      }
+                    }
                   }
                 }
               }
@@ -434,7 +463,52 @@
         },
         "responses": {
           "200": {
-            "description": "Likely entries, with reasons. Only people who have died and have a birth year are compared",
+            "description": "Likely entries, with reasons. Only people who have died are compared. Someone without a birth year also needs a relative in relations",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "What went wrong, in words",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "description": "Nothing is stored."
+      }
+    },
+    "/preview": {
+      "post": {
+        "operationId": "previewFamily",
+        "summary": "Find out what a family tree shows, without storing it",
+        "description": "Two generations with rough dates are enough. The answer contains discoveries: notable relatives, the earliest recorded ancestor, notable people with the same birthday, surname or birthplace, facts about the family, possible matches, and the questions to answer next. Nothing that is sent is stored.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Family"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "What the family tree shows",
             "content": {
               "application/json": {
                 "schema": {
@@ -465,7 +539,7 @@
       "post": {
         "operationId": "uploadFamily",
         "summary": "Send a family and get a private link to check it",
-        "description": "Nothing is published. The answer contains a link. Whoever the family belongs to opens it, checks the tree, and chooses to keep it private or make it public. The link works for 7 days.",
+        "description": "Nothing is published. The answer contains a link. Whoever the family belongs to opens it, checks the tree, and chooses to keep it private or make it public. The upload is encrypted with a key that is only in the link. It is deleted 7 days after the last change, when the tree is saved, or on request.",
         "requestBody": {
           "required": true,
           "content": {
@@ -520,8 +594,65 @@
                         "type": "string",
                         "description": "Anything that was left out"
                       }
+                    },
+                    "deletedOn": {
+                      "type": "string",
+                      "description": "The day the upload is deleted, unless it is changed"
                     }
                   }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "What went wrong, in words",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/families/delete": {
+      "post": {
+        "operationId": "deleteUpload",
+        "summary": "Delete an upload",
+        "description": "Deletes a family sent to /families at once.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "draft"
+                ],
+                "properties": {
+                  "draft": {
+                    "type": "string",
+                    "description": "The code or link from the upload"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The upload is deleted",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
                 }
               }
             }
@@ -722,8 +853,7 @@
       "FamilyMember": {
         "type": "object",
         "required": [
-          "id",
-          "name"
+          "id"
         ],
         "properties": {
           "id": {
@@ -732,7 +862,11 @@
           },
           "name": {
             "type": "string",
-            "description": "Given names, then family name"
+            "description": "Given names, then family name. Can be left out when living is true"
+          },
+          "living": {
+            "type": "boolean",
+            "description": "True for a living relative whose name is not given"
           },
           "sex": {
             "type": "string",

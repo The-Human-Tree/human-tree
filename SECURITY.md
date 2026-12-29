@@ -1,6 +1,6 @@
 # Reporting a security or privacy problem
 
-Please don't open a public issue. Use the [contact page](https://thehumantree.org/contact), choose "Report a problem", and start with the word "Security".
+Please don't open a public issue. Use the [contact page](https://thehumantree.org/contact), choose "Report a problem", and start with the word "Security", or write to thehumantreeorg@gmail.com.
 
 These matter most:
 

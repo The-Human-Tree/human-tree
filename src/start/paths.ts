@@ -15,6 +15,6 @@ export function built(path: string, search: string): string | null {
   if (p === '/help') return q.has('person') ? null : q.has('show') ? { doubtful: 'help-doubtful', missing: 'help-missing' }[q.get('show')!] ?? null : 'help'
   if (p === '/add') return q.has('step') ? null : 'add'
   if (p === '/connect') return q.has('a') || q.has('b') ? null : 'connect'
-  return p === '/about' ? 'about' : p === '/ai' ? 'ai' : p === '/developers' ? 'developers' : p === '/changes' ? 'changes' : null
+  return p === '/about' ? 'about' : p === '/ai' ? 'ai' : /^\/(developers|privacy|terms)$/.test(p) ? p.slice(1) : p === '/changes' ? 'changes' : null
 }
-export const PAGES: Record<string, string> = { index: '/', person: '/person/0', help: '/help', 'help-doubtful': '/help?show=doubtful', 'help-missing': '/help?show=missing', add: '/add', connect: '/connect', about: '/about', ai: '/ai', developers: '/developers', changes: '/changes' }
+export const PAGES: Record<string, string> = { index: '/', person: '/person/0', help: '/help', 'help-doubtful': '/help?show=doubtful', 'help-missing': '/help?show=missing', add: '/add', connect: '/connect', about: '/about', ai: '/ai', developers: '/developers', privacy: '/privacy', terms: '/terms', changes: '/changes' }

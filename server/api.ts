@@ -2,7 +2,8 @@
 import type { FastifyInstance, FastifyRequest } from 'fastify'
 import type { Card, Finds, Person, PathResult, Stats, Tree } from '../shared/types.ts'
 import { facts } from '../shared/facts.ts'
-import { gedcom, living, years, type Draft, type TreePerson } from '../shared/tree.ts'
+import { next } from '../shared/next.ts'
+import { gedcom, living, NAMELESS, years, type Draft, type TreePerson } from '../shared/tree.ts'
 import spec from '../shared/openapi.json' with { type: 'json' }
 import { citations, recordOf, SOURCES } from '../shared/sources.ts'
 import { cards, rows, type Row } from './people.ts'
@@ -12,8 +13,8 @@ const fail = (code: number, msg: string) => Object.assign(new Error(msg), { stat
 type Hit = Card & { place?: string | null }
 export type Tools = {
   ready: () => Promise<void>; id: (x: unknown) => number; stats: () => Promise<Stats>; person: (id: number) => Promise<unknown>; tree: (id: number, up: number, down: number) => Promise<Tree>; path: (a: number, b: number) => Promise<unknown>
-  search: (text: string, limit: number) => Promise<Hit[]>; compare: (people: object[]) => Promise<{ matches: Record<string, { person: Card; place: string | null; score: number; why: { ok: boolean; text: string }[] }[]>; checked: number }>; family: (body: unknown, r: unknown) => Promise<{ draft: string }>
-  finds: (id: number) => Promise<Finds>; learn: (code: string) => Promise<{ tree: Draft; finds: Finds }>
+  search: (text: string, limit: number) => Promise<Hit[]>; compare: (people: object[], links?: Draft['links']) => Promise<{ matches: Record<string, { person: Card; place: string | null; score: number; why: { ok: boolean; text: string }[] }[]>; checked: number }>; family: (body: unknown, r: unknown) => Promise<{ draft: string }>; read: (body: unknown) => Promise<{ tree: Draft }>; drop: (code: unknown) => Promise<void>; open: (code: string) => Promise<Draft>
+  finds: (id: number) => Promise<Finds>; learn: (tree: Draft) => Promise<Finds>
 }
 /** Where a record comes from: its source, the license, and the original record if it has an address. */
 const origin = (source: string, ext?: string | null) => { const s = SOURCES[source]; return trim({ name: s?.name ?? source, license: s?.license, url: recordOf(source, ext) }) }
@@ -36,6 +37,17 @@ const within = (x: unknown, least: number, most: number, or: number) => { const 
 const word = (step: number, sex: string) => (({ 1: ['father', 'mother', 'parent'], 2: ['son', 'daughter', 'child'], 3: ['husband', 'wife', 'spouse'], 4: ['brother', 'sister', 'sibling'] }) as Record<number, string[]>)[step][sex === 'M' ? 0 : sex === 'F' ? 1 : 2]
 const relativesOf = (x: Finds, name: (k?: string) => string | null, from?: number) => x.relatives.map(r => ({ ...(r.words ? { relationship: `${r.probable ? 'probably ' : ''}${r.words}` } : {}), ...(r.of ? { of: name(r.of) } : {}), steps: r.steps, ...(from ? { path: `${API}/relationship?from=${from}&to=${r.person.id}` } : {}), ...show(r.person) }))
 const told = (x: Finds, name: (k?: string) => string | null) => trim({ earlierAncestorsRecorded: x.line?.ancestors, earliestAncestor: x.line ? { ...(x.line.words ? { relationship: x.line.words } : {}), ...(x.line.of ? { of: name(x.line.of) } : {}), ...show(x.line.oldest) } : null, bornOnTheSameDay: x.birthdays.map(b => ({ who: name(b.key), notable: show(b.person) })) })
+async function learned(t: Tools, tree: Draft) {
+  const finds = await t.learn(tree), name = (k?: string) => { const n = tree.people.find(p => p.key === k)?.name; return n === NAMELESS ? `the person with the id ${k}` : n ?? null }
+  const dead = tree.people.filter(p => !p.existing && !living(p)).sort((a, b) => (years(a).birthYear ?? 9999) - (years(b).birthYear ?? 9999)).slice(0, 60), { matches } = dead.length ? await t.compare([...dead, ...tree.people.filter(p => !dead.includes(p) && !living(p))], tree.links) : { matches: {} as Awaited<ReturnType<Tools['compare']>>['matches'] }
+  return {
+    ...told(finds, name), notableRelatives: relativesOf(finds, name), familyFacts: facts(tree).map(f => `${f.value}. ${f.text}`),
+    sameSurname: finds.names.map(x => ({ surname: x.name, notablePeople: x.people, example: show(x.person) })), sameBirthplace: finds.places.map(x => ({ place: x.place, who: name(x.key), notablePeople: x.people, example: show(x.person) })),
+    possibleMatches: Object.entries(matches).slice(0, 10).map(([id, l]) => ({ id, name: name(id), candidates: l.slice(0, 2).map(c => ({ humanTreeId: c.person.id, reasons: c.why.map(w => w.text), ...show({ ...c.person, place: c.place }) })) })),
+    nextQuestions: next(tree).map(s => ({ ask: s.ask, why: s.how })),
+    note: 'Tell the person what is interesting here, and only that. Sharing a surname, a birthplace or a birthday does not make people related, and two places can have the same name, so say so. Ask about each possible match. When they confirm one, send the family again with that person\'s humanTreeId, and the answer will show who the family is related to. Then help with the next questions: each earlier generation makes a connection more likely.',
+  }
+}
 export type Answers = ReturnType<typeof answers>
 export const answers = (t: Tools) => ({
   async search(q: unknown, limit?: unknown) { const text = String(q ?? '').trim().slice(0, 120); if (!text) throw fail(400, 'A name is required, such as q=Charles Darwin 1809'); return { people: await many(await t.search(text, within(limit, 1, 40, 10))) } },
@@ -57,23 +69,22 @@ export const answers = (t: Tools) => ({
     if (!r.found) return { connected: false, from: show(r.a), to: show(r.b), note: 'No connection is recorded between their families yet.' }
     return { connected: true, from: show(r.a), to: show(r.b), url: `${SITE}/connect?a=${a}&b=${b}`, steps: r.chain!.steps.length, ...(r.chain!.words ? { relationship: r.chain!.words } : {}), path: way(r.chain!), sharedAncestor: r.blood ? { relationship: r.blood.words, person: show(r.blood.people.find(p => p.id === r.blood!.ancestor)!), path: way(r.blood) } : null }
   },
-  async matches(people: unknown) {
+  async matches(people: unknown, relations?: unknown) {
     if (!Array.isArray(people) || !people.length || people.length > 100) throw fail(400, 'A list named "people" is required, with up to 100 people'); await t.ready()
-    const { matches, checked } = await t.compare(people.map((p, i) => ({ key: String(p?.id ?? i), name: String(p?.name ?? ''), sex: p?.sex, birthDate: p?.birthDate, deathDate: p?.deathDate, birthPlace: p?.birthPlace, deceased: p?.deceased === true })))
-    return { compared: checked, matches: Object.entries(matches).map(([id, l]) => ({ id, candidates: l.map(c => ({ humanTreeId: c.person.id, likelihood: Math.round(c.score * 100) / 100, reasons: c.why.map(w => w.text), ...show({ ...c.person, place: c.place }) })) })), note: 'Only people with a birth year who have died are compared. A person should confirm each match.' }
+    const { matches, checked } = await t.compare(people.map((p, i) => ({ key: String(p?.id ?? i), name: String(p?.name ?? ''), sex: p?.sex, birthDate: p?.birthDate, deathDate: p?.deathDate, birthPlace: p?.birthPlace, deceased: p?.deceased === true })), (Array.isArray(relations) ? relations : []).slice(0, 400).flatMap((l: any) => (l?.type === 'parent' || l?.type === 'spouse' ? [{ type: l.type === 'parent' ? 'P' as const : 'S' as const, a: String(l.a), b: String(l.b) }] : [])))
+    return { compared: checked, matches: Object.entries(matches).map(([id, l]) => ({ id, candidates: l.map(c => ({ humanTreeId: c.person.id, likelihood: Math.round(c.score * 100) / 100, reasons: c.why.map(w => w.text), ...show({ ...c.person, place: c.place }) })) })), note: 'Only people who have died are compared, by name, dates, birthplace and relatives. Someone without a birth year is compared only if a relative is given in relations. Nothing sent here is kept. A person should confirm each match.' }
   },
   async stats() { await t.ready(); const s = await t.stats(); return { people: s.people, familyLinks: s.links, largestConnectedFamily: s.largest, possibleDuplicates: s.openMatches, disputedLinks: s.flagged, sources: s.sources.map(x => ({ ...about(x.source), people: x.n })) } },
   async notable(id: unknown) { await t.ready(); const n = t.id(id), x = await t.finds(n); return { ...told(x, () => null), relatives: relativesOf(x, () => null, n) } },
+  /** What a family can learn, without keeping any of it. */
+  async preview(body: unknown) { await t.ready(); const { tree, ...said } = await t.read(body); return { stored: false, ...said, discoveries: await learned(t, tree) } },
   /** Keeps the family, then says what it already shows, so that the person's AI can tell them at once. */
   async family(body: unknown, r: FastifyRequest) {
     const kept = await t.family(body, r)
-    try {
-      await t.ready(); const { tree, finds } = await t.learn(kept.draft), name = (k?: string) => tree.people.find(p => p.key === k)?.name ?? null
-      const dead = tree.people.filter(p => !p.existing && !living(p) && years(p).birthYear != null).sort((a, b) => years(a).birthYear! - years(b).birthYear!).slice(0, 60)
-      const { matches } = dead.length ? await t.compare(dead) : { matches: {} as Awaited<ReturnType<Tools['compare']>>['matches'] }
-      return { ...kept, discoveries: { ...told(finds, name), notableRelatives: relativesOf(finds, name), familyFacts: facts(tree).map(f => `${f.value}. ${f.text}`), possibleMatches: Object.entries(matches).slice(0, 10).map(([id, l]) => ({ id, name: name(id), candidates: l.slice(0, 2).map(c => ({ humanTreeId: c.person.id, reasons: c.why.map(w => w.text), ...show({ ...c.person, place: c.place }) })) })), note: 'Tell the person what is interesting here. Ask them about each possible match. When they confirm one, send that person again with the draft code and the humanTreeId, and the answer will show the notable people the family is related to.' } }
-    } catch (e) { if (!(e as { statusCode?: number }).statusCode) console.error('discoveries:', e); return kept }
+    try { await t.ready(); return { ...kept, discoveries: await learned(t, await t.open(kept.draft)) } } catch (e) { if (!(e as { statusCode?: number }).statusCode) console.error('discoveries:', (e as Error).stack); return kept }
   },
+  /** Deletes an upload. The answer is the same whether or not it was still there, so that nobody can try codes. */
+  async forget(draft: unknown) { await t.drop(draft); return { deleted: true } },
 })
 export function openApi(app: FastifyInstance, t: Tools) {
   const a = answers(t), V = '/api/v1'
@@ -89,7 +100,9 @@ export function openApi(app: FastifyInstance, t: Tools) {
   app.get(V + '/people/:id/notable', async (r: any) => a.notable(r.params.id))
   app.get(V + '/relationship', async (r: any) => a.relationship(r.query.from, r.query.to))
   app.get(V + '/stats', async () => a.stats())
-  app.post(V + '/matches', async (r: any) => a.matches(r.body?.people))
+  app.post(V + '/matches', async (r: any) => a.matches(r.body?.people, r.body?.relations))
+  app.post(V + '/preview', async (r: any) => a.preview(r.body))
+  app.post(V + '/families/delete', async (r: any) => a.forget(r.body?.draft))
   app.post(V + '/families', async (r: any) => a.family(r.body, r))
   // the address people paste into Claude or ChatGPT. Opened in a browser, it leads to the page that explains it.
   app.get('/mcp', async (r, rep) => (/text\/html/.test(r.headers.accept ?? '') ? rep.redirect('/ai') : rep.code(405).header('allow', 'POST').send({ error: 'This is an MCP server. Requests are sent with POST.' })))

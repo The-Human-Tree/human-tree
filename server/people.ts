@@ -40,7 +40,11 @@ export async function search(text: string, me: number | null, opt: { year?: numb
   return [...mine, ...a, ...others].slice(0, limit).map(r => ({ ...card(r, me), place: r.hidden && r.created_by !== me ? null : r.birth_place }))
 }
 export const estOf = (g: Graph, id: number) => (g.est[id] === NONE ? null : g.est[id])
+/** Only this form of a contributor's secret is stored, so nobody who reads the database can act as them. The colon keeps it from being accepted as a secret itself. */
+export const hashed = (token: string) => 'sha256:' + createHash('sha256').update('human-tree contributor:' + token).digest('hex')
 export async function contributor(token: unknown) {
-  if (typeof token !== 'string' || token.length < 10) return null
-  return (await one('select id, name, me_person, role, blocked_at from contributor where token=$1', [token])) ?? null
+  if (typeof token !== 'string' || !/^[\w-]{16,60}$/.test(token) || token.startsWith('disabled-')) return null
+  const find = (t: string) => one('select id, name, me_person, role, blocked_at from contributor where token=$1', [t]), c = await find(hashed(token)); if (c) return c
+  // secrets from before 29 December 2026 were stored as they are. Each is scrambled the first time it is used again.
+  const old = await find(token); if (old) await q('update contributor set token=$2 where id=$1 and token=$3', [old.id, hashed(token), token]); return old ?? null
 }

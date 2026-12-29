@@ -14,6 +14,8 @@ import Help from './pages/Help.tsx'
 import About from './pages/About.tsx'
 import Changes from './pages/Changes.tsx'
 import WithAI from './pages/WithAI.tsx'
+import Privacy from './pages/Privacy.tsx'
+import Terms from './pages/Terms.tsx'
 import Developers from './pages/Developers.tsx'
 import Contact from './pages/Contact.tsx'
 import Admin from './pages/Admin.tsx'
@@ -40,7 +42,7 @@ function Shell() {
         <nav className={menu ? 'open' : ''}><NavLink to="/connect">Relationships</NavLink><NavLink to="/help">Review</NavLink><NavLink to="/ai">Use with AI</NavLink><NavLink to="/about">About</NavLink><a className="hub icon-btn plain" href={REPO} data-tip="Source code on GitHub" data-side="below"><GitHub /><span>Source code on GitHub</span></a><NavLink to="/add" className="btn small">Add family</NavLink>{!!me?.trees && <NavLink to="/family" className="me">Your trees</NavLink>}{me?.mePerson && <NavLink to={`/person/${me.mePerson}`} className="me" title="View your entry">{me.name}</NavLink>}</nav>
       </header>
       <main id="main"><Outlet /></main>
-      {!/^\/person\//.test(loc.pathname) && <footer className="foot"><div><Link to="/" className="brand"><Logo />Human Tree</Link><p>A project to map everyone who has ever lived</p></div><div className="foot-links"><Link to="/family-trees">Family trees</Link><Link to="/related">Relationships</Link><Link to="/lists">Lists</Link><Link to="/ai">Use with AI</Link><Link to="/developers">API and data</Link><Link to="/about">About Human Tree</Link><Link to="/changes">Recent changes</Link><Link to="/help">Review</Link><Link to="/about#privacy">Privacy</Link><Link to="/contact">Contact</Link><a className="with-icon" href={REPO}><GitHub size={17} />Source code</a></div><Credit /></footer>}
+      {!/^\/person\//.test(loc.pathname) && <footer className="foot"><div><Link to="/" className="brand"><Logo />Human Tree</Link><p>A project to map everyone who has ever lived</p></div><div className="foot-links"><Link to="/family-trees">Family trees</Link><Link to="/related">Relationships</Link><Link to="/lists">Lists</Link><Link to="/ai">Use with AI</Link><Link to="/developers">API and data</Link><Link to="/about">About Human Tree</Link><Link to="/changes">Recent changes</Link><Link to="/help">Review</Link><Link to="/privacy">Privacy</Link><Link to="/terms">Terms</Link><Link to="/contact">Contact</Link><a className="with-icon" href={REPO}><GitHub size={17} />Source code</a></div><Credit /></footer>}
     </>
   )
 }
@@ -49,6 +51,6 @@ function Lost() { useTitle('Page not found'); return <div className="page narrow
 export const App = () => (
   <QueryClientProvider client={client}><Routes><Route element={<Shell />}>
     <Route index element={<Home />} /><Route path="person/:id" element={<PersonPage />} /><Route path="connect" element={<Connect />} /><Route path="tree/:id" element={<ToPerson />} />
-    <Route path="add" element={<Add />} /><Route path="family" element={<Families />} /><Route path="family/:id" element={<Family />} /><Route path="help" element={<Help />} /><Route path="about" element={<About />} /><Route path="changes" element={<Changes />} /><Route path="ai" element={<WithAI />} /><Route path="developers" element={<Developers />} /><Route path="contact" element={<Contact />} /><Route path="admin" element={<Admin />} />{['family-trees', 'related', 'lists'].map(p => <Route key={p} path={`${p}/:page?`} element={<Landing />} />)}<Route path="*" element={<Lost />} />
+    <Route path="add" element={<Add />} /><Route path="family" element={<Families />} /><Route path="family/:id" element={<Family />} /><Route path="help" element={<Help />} /><Route path="about" element={<About />} /><Route path="changes" element={<Changes />} /><Route path="ai" element={<WithAI />} /><Route path="privacy" element={<Privacy />} /><Route path="terms" element={<Terms />} /><Route path="developers" element={<Developers />} /><Route path="contact" element={<Contact />} /><Route path="admin" element={<Admin />} />{['family-trees', 'related', 'lists'].map(p => <Route key={p} path={`${p}/:page?`} element={<Landing />} />)}<Route path="*" element={<Lost />} />
   </Route></Routes></QueryClientProvider>
 )

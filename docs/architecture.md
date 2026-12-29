@@ -14,6 +14,8 @@ For people changing the code. To set it up, see the [README](../README.md).
 | `server/mcp.ts` | The same functions as tools for AI apps, at `/mcp` |
 | `server/finds.ts`, `shared/facts.ts` | What a family learns: notable relatives, earliest ancestor, shared birthdays, family facts |
 | `server/drafts.ts` | Families prepared by a person's own AI, waiting to be opened |
+| `server/seal.ts` | Encryption of private trees and uploads, with secrets that are never stored |
+| `shared/next.ts` | What a family could find out next |
 | `shared/incoming.ts` | Reads a family in the format of the open API, for the server and the paste page |
 | `shared/prompts.ts` | The prompts that people copy into their AI. `public/llms.txt` tells the AI the rest |
 | `shared/sources.ts` | Every source of records: name, license, and the address of the original record |
@@ -37,12 +39,15 @@ A change that breaks one of these won't be merged. To change a rule itself, [ope
 
 - **Living people are hidden.** Anyone without a death date who could have been born in the last 110 years is masked on the server, unless they are an adult with an English Wikipedia article. Whoever added them can still see them.
 - **Pages for search engines name a living person only if they are a public figure**: an adult with Wikipedia articles in at least 20 languages. Their other living relatives are left out. See [hosting](hosting.md#pages-for-search-engines).
-- **Private trees are stored apart.** They live only in the `tree` table and never enter the people, search or graph until their owner publishes them. Publishing is an ordinary change, so it can be undone, which makes the tree private again.
+- **Private trees are stored apart.** They live only in the `tree` table and never enter the people, search or graph until their owner publishes them. Each is encrypted with the secret in its owner's browser, and the database holds only a scrambled form of that secret, so nobody who reads the database can read a private tree. Losing the secret means losing the tree. Publishing is an ordinary change, so it can be undone, which makes the tree private again.
 - **The preview is the rule.** `mayBeLiving` in `shared/tree.ts` decides who is hidden, both on the server and in "What others will see". Contributors can also hide someone who has died (`person.withheld`).
 - **A family gets something back.** `server/finds.ts` names notable relatives and the relationship, counts earlier ancestors, and finds notable people born on the same day. It uses only matches that the person has confirmed, says nothing about the relatives of someone whose details are hidden, and may pass through hidden people but never names one. A family that isn't public sees the closest three. `shared/facts.ts` works out facts from the family's own details in the browser.
 - **Every record says where it comes from.** A person and a family link each name a source in `shared/sources.ts`, and entries by contributors can carry a citation (`person.cite`). When records from two sources are merged, both are shown. A new set of records gets a line in that file before it is loaded.
 - **The open API shows what a visitor sees.** It ignores who is asking, so it can never reveal what only a contributor may see.
-- **An AI can prepare, not publish.** What it sends waits as a draft, encrypted with a key that exists only in the link, for up to 7 days. The person opens it, checks it, and publishes it under the usual limits.
+- **An AI can look without leaving anything behind.** `/api/v1/preview` and `/api/v1/matches` answer and store nothing. Keep the details out of logs and error messages too.
+- **An AI can prepare, not publish.** What it uploads waits as a draft, encrypted with a key that exists only in the link, for up to 7 days or until someone with the link deletes it. The person opens it, checks it, and publishes it under the usual limits.
+- **The privacy policy describes the code.** `src/pages/Privacy.tsx` says what is stored, who sees it and when it is deleted (`tidy` in `server/drafts.ts`). A change to any of these changes that page and its date in the same commit. Nothing already added gets weaker protection.
+- **Useful from two generations.** Families whose oldest known relative was born in the 1950s must learn something too: shared surnames, birthplaces and birthdays, and what to look for next. Sharing one of these is never described as being related.
 - **Documents are never kept.** They pass through memory to the reading service. Photographs are redrawn in the browser first, which drops location data. Doubtful readings are marked and shown beside the document.
 - **Impossible links are left out.** If a parent would have been 10, or 95, or dead, the link waits on the Review page and isn't used for any route.
 - **Only certain duplicates are joined automatically.** `server/judge.ts` decides: full name and exact birth date agree, so does a death date, birthplace or relative, and nothing contradicts it. Everything else waits on the Review page, unless an AI model that passed its test is certain.

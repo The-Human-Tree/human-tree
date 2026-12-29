@@ -11,6 +11,15 @@ export type TreePerson = {
 }
 export type TreeLink = { type: 'P' | 'S'; a: string; b: string }
 export type Draft = { title: string; people: TreePerson[]; links: TreeLink[]; me?: string; sample?: boolean; unread?: string | null; /** The code of the link it came by, when a person's own AI prepared it. */ sent?: string }
+const PARTICLES = new Set('van von de der den het ter ten te zu zur zum da das do dos du di del della des la le los las el al ap ab ibn bin bint af av mac mc st san santa op aan in t'.split(' '))
+/** The family name, with whatever belongs before it: "van der Most". Compared without accents and capitals. */
+export function surname(name: string): string | null {
+  const w = name.replace(/\([^)]*\)/g, ' ').split(',')[0].trim().split(/\s+/).filter(x => !/^(jr|sr|[ivx]+)\.?$/i.test(x)); if (w.length < 2 || name === NAMELESS) return null
+  let i = w.length - 1; while (i > 1 && PARTICLES.has(w[i - 1].toLowerCase().replace(/['’.]/g, ''))) i--; const s = w.slice(i).join(' '); return s.replace(/[^\p{L}]/gu, '').length > 1 ? s : null
+}
+export const plain = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim()
+/** Shown for a living relative who was sent without a name. */
+export const NAMELESS = 'Name withheld'
 /** The one rule for who is hidden, used by the server and by the preview, so the preview is exact. */
 export const mayBeLiving = (p: { birthYear?: number | null; deathYear?: number | null; deceased?: boolean }, now = new Date().getFullYear()) => p.deathYear == null && !p.deceased && (p.birthYear == null || p.birthYear > now - 110)
 export const years = (p: TreePerson) => ({ birthYear: yearOf(readDate(p.birthDate).value), deathYear: yearOf(readDate(p.deathDate).value), deceased: p.deceased })

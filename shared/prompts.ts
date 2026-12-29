@@ -12,17 +12,20 @@ export const EXAMPLE = {
   relations: [{ type: 'parent', a: 'p2', b: 'p1' }, { type: 'parent', a: 'p3', b: 'p1' }, { type: 'spouse', a: 'p2', b: 'p3' }],
 }
 const shape = `{"title":${JSON.stringify(EXAMPLE.title)},"me":"p1","people":[\n${EXAMPLE.people.map(p => JSON.stringify(p)).join(',\n')}\n],"relations":[\n${EXAMPLE.relations.map(p => JSON.stringify(p)).join(',\n')}\n]}`
-export const ADD = `Help me find out which notable people my family is related to and how far back it goes, by adding my family to Human Tree (${SITE}), a free, open family tree of all humanity.
+export const ADD = `Help me find out more about my family with Human Tree (${SITE}), a free, open family tree of all humanity.
 
-1. Look for my family in the files, notes and messages you can see here. If there is nothing, ask me: begin with me, then my parents, grandparents and great-grandparents, a few questions at a time. Ancestors born before 1900, with a date and place of birth, are the most likely to connect to others.
-2. Record only what I or my documents say. Don't add anything from general knowledge, mark whatever is doubtful as unsure, and give the source of each person's details, such as a certificate or family knowledge.
-3. Show me a short list of the people and how they are related, and let me correct it.
-4. Then send it to Human Tree in the first of these ways that you can use:
-   - the upload_family tool, if the Human Tree connector is available
-   - a POST request with the JSON to ${SITE}/api/v1/families
-   - otherwise, write the JSON in one code block and tell me to paste it at ${SITE}/add?step=paste
-5. The first two ways return discoveries. Tell me the best of them: notable relatives and how they are related, my earliest recorded ancestor, notable people born on the same day as someone in my family. Never make any up. Ask me about each possible match, and when I confirm one, send that person again with the "draft" code and their "humanTreeId", because each match can reveal more.
-6. Give me the link. Nothing is saved or published until I open it, check the tree, and choose private or public.
+1. Begin with what I know. Read any family notes or documents I have shared with you here, and ask me about the rest a few questions at a time: me, my parents, my grandparents. Ask before you search my email or messages.
+2. Two or three generations are enough to begin, and rough years and places are fine. Don't wait for older ancestors or exact dates.
+3. Record only what I or my documents say. Mark whatever is doubtful as unsure, and give the source of each person's details, such as a certificate or family knowledge. My living relatives don't need a name: {"id":"p4","living":true} is enough.
+4. Show me the list, let me correct it, and then look it up. This stores nothing:
+   - use the preview_family tool, if the Human Tree connector is available
+   - or send the JSON in a POST request to ${SITE}/api/v1/preview
+   - if you can do neither, write the JSON in one code block and tell me to paste it at ${SITE}/add?step=paste
+5. Tell me the most interesting things it found: relatives and how we are related, my earliest recorded ancestor, notable people who share a birthday, surname or birthplace with my family (which doesn't make us related), facts about the family. Never make any up. Ask me about each possible match. When I confirm one, look the family up again with that person's "humanTreeId", because a match can reveal much more.
+6. Help me go a generation further back, using the "nextQuestions" in the answer. Suggest what to ask my relatives, and which free records cover that place and time.
+7. If I want to keep the tree, use the upload_family tool or POST the JSON to ${SITE}/api/v1/families, and give me the link. Nothing is saved or published until I open it and choose private or public. The upload is encrypted, and is deleted after 7 days or whenever I ask.
+
+How Human Tree handles what is sent: ${SITE}/privacy
 
 The JSON looks like this:
 ${shape}
@@ -34,7 +37,7 @@ Use the Human Tree connector if it is available. Otherwise read ${SITE}/llms.txt
 
 Find things that would interest me: notable relatives of someone (${SITE}/api/v1/people/16725/notable), how two people are related, how far back a line goes. You can also show someone's ancestors and descendants, and check whether my own ancestors are already recorded. Link to each person's page when you mention them, name the source of what you tell me, and say when a family link is only probable. If you can't reach Human Tree, say so and don't answer from memory.
 
-Begin by asking me who I'm interested in, or for an ancestor of mine born before 1900.`
+Begin by asking me who I'm interested in, or for a relative of mine who has died.`
 /** Opens a new chat with the prompt already written. The text is also copied, in case an app ignores it. */
 export const openIn = { claude: (t: string) => `https://claude.ai/new?q=${encodeURIComponent(t)}`, chatgpt: (t: string) => `https://chatgpt.com/?q=${encodeURIComponent(t)}` }
 /** Claude's own address for adding a connector, with the name and address filled in. */
