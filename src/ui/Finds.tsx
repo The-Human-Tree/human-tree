@@ -33,7 +33,7 @@ export function FamilyFinds({ tree, set, matches, onAdd, title }: { title?: stri
       {f?.relatives.map(r => <Tile key={r.person.id} p={r.person} value={<Link to={`/person/${r.person.id}`} target="_blank">{r.person.name}</Link>}>{relation(r, name(r.of))}</Tile>)}
       {f?.line && <LineTile line={f.line} whose={name(f.line.of)} />}
       {f?.birthdays.map(b => <Tile key={b.key} p={b.person} value={<Link to={`/person/${b.person.id}`} target="_blank">{b.person.name}</Link>}>Born on the same day as {name(b.key)}</Tile>)}
-      {f?.places.map(x => <Tile key={x.place} p={x.person} value={<Link to={`/person/${x.person.id}`} target="_blank">{x.person.name}</Link>}>Born in {x.place}, like {name(x.key)}</Tile>)}
+      {f?.places.map(x => <Tile key={x.place} p={x.person} value={<Link to={`/person/${x.person.id}`} target="_blank">{x.person.name}</Link>}>Born in a place called {x.place}, like {name(x.key)}</Tile>)}
       {f?.names.filter(x => !f.places.some(y => y.person.id === x.person.id)).map(x => <Tile key={x.name} p={x.person} value={<Link to={`/person/${x.person.id}`} target="_blank">{x.person.name}</Link>}>Shares the name {x.name}. Not known to be related</Tile>)}
       {facts(tree).map(x => <Tile key={x.text} value={x.value}>{x.text}</Tile>)}
       {waiting && <li className="with-face" aria-label="Comparing with public records"><Bone w={64} h={64} /><div><b><Bone w={130} /></b><span><Bone w={170} /></span></div></li>}

@@ -11,3 +11,5 @@ create index if not exists match_a on match(a); create index if not exists match
 create index if not exists revision_person on revision(person_id);
 alter table link add constraint link_a_fkey foreign key(a) references person(id), add constraint link_b_fkey foreign key(b) references person(id);
 vacuum analyze person; analyze link;
+-- Notable people born in a town, for families that are looked up.
+create index if not exists person_birthplace on person (norm(split_part(birth_place, ',', 1)), fame desc) where fame >= 10 and source='wikidata';
