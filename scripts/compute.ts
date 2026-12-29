@@ -6,7 +6,7 @@ const THIS_YEAR = new Date().getFullYear(), LIFESPAN = 110
 const g = await Graph.load()
 const N = g.n
 const birth = new Int16Array(N + 1).fill(NONE), death = new Int16Array(N + 1).fill(NONE), hasWiki = new Uint8Array(N + 1), dutch = new Uint8Array(N + 1), closed = new Uint8Array(N + 1) // sources with nothing from the last 110 years
-await copyInts(`select id, birth_year, death_year, (wiki_title is not null)::int, (source='openarchives')::int, (source='suriname')::int from person`, 6, r => { closed[r[0]] = r[5]; birth[r[0]] = r[1]; death[r[0]] = r[2]; hasWiki[r[0]] = r[3]; dutch[r[0]] = r[4] })
+await copyInts(`select id, birth_year, death_year, (wiki_title is not null)::int, (source='openarchives')::int, (source in('suriname','sweden'))::int from person`, 6, r => { closed[r[0]] = r[5]; birth[r[0]] = r[1]; death[r[0]] = r[2]; hasWiki[r[0]] = r[3]; dutch[r[0]] = r[4] })
 
 // Birth years: recorded where known, otherwise carried over from relatives, nearest first.
 const est = new Int16Array(N + 1).fill(NONE), hops = new Uint8Array(N + 1).fill(255)

@@ -30,7 +30,7 @@ while front:
     for x, v in new.items(): est[x], hops[x] = v, d
     front = list(new); d += 1
 # In a source with nothing from the last 110 years, nobody can be alive. Those without a year of their own or a dated relative count as 25 in their first record.
-closed = src in ('suriname',)
+closed = src in ('suriname', 'sweden')
 if closed:
     for i, p in enumerate(P):
         y = min((int(v) for v in re.findall(r'(?<![\d_])1[678]\d\d(?!\d)|(?<![\d_])190\d(?!\d)', p['cite'])), default=None)

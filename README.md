@@ -2,7 +2,7 @@
 
 A free, open project to map everyone who has ever lived in a single family tree: [thehumantree.org](https://thehumantree.org)
 
-An estimated 117 billion people have ever been born. Human Tree has records of about 18 million of them so far, from Wikidata and the civil records of the Netherlands, Belgium and Suriname. Anyone can add their family, correct a mistake or join two records of the same person.
+An estimated 117 billion people have ever been born. Human Tree has records of about 20 million of them so far, from Wikidata, the civil records of the Netherlands, Belgium and Suriname, and the church registers of Sweden. Anyone can add their family, correct a mistake or join two records of the same person.
 
 There are no ads, nothing is for sale, and the code is open. Read [what we promise](GOVERNANCE.md#what-we-promise).
 
@@ -18,7 +18,7 @@ People bring family records, knowledge and ideas. Most of the software is built 
 | A local archive or a set of records | [Suggest a source](docs/sources.md) |
 | A problem or an idea | [Open an issue](https://github.com/The-Human-Tree/human-tree/issues/new/choose) |
 
-About four in five of the people recorded come from Dutch records. Sources from Africa, Asia, Latin America and Indigenous communities are what the tree needs most.
+About three in four of the people recorded come from Dutch records. Sources from Africa, Asia, Latin America and Indigenous communities are what the tree needs most.
 
 [CONTRIBUTING.md](CONTRIBUTING.md) says what helps most.
 
@@ -46,7 +46,7 @@ If `DATABASE_URL` in `.env` is the live database, `npm run dev` shows the live t
 
 The homepage diagram shows people from the full tree, so most of its points lead to entries that the sample doesn't have.
 
-The full set of 18 million people takes about 20 GB of disk. [Loading the full data](docs/architecture.md#loading-the-full-data) explains what you can rebuild yourself today.
+The full set of 20 million people takes about 20 GB of disk. [Loading the full data](docs/architecture.md#loading-the-full-data) explains what you can rebuild yourself today.
 
 ### Reading documents
 
@@ -71,4 +71,4 @@ Anyone who may be living is hidden from other visitors, except adults with an En
 
 ## Licenses
 
-The code is under the [MIT License](LICENSE), so you can use it for anything. The data has [its own licenses](DATA-LICENSE.md): Wikidata and the German National Library are CC0, records at Open Archives are CC BY 4.0, and the reconstructed Dutch families, the Surinamese records and people's contributions are CC BY-SA 4.0.
+The code is under the [MIT License](LICENSE), so you can use it for anything. The data has [its own licenses](DATA-LICENSE.md): Wikidata, the German National Library and the Swedish registers are CC0, records at Open Archives are CC BY 4.0, and the reconstructed Dutch families, the Surinamese records and people's contributions are CC BY-SA 4.0.
